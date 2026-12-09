@@ -27,3 +27,8 @@ Instructions for coding agents working in `/home/sarvesh/repos/personal/ferroswi
 - Every milestone must include unit and/or mocked integration tests (no live external API keys required for `cargo test`).
 - Before marking any task complete, run `cargo test` (and `cargo clippy --all-targets` when applicable) and verify all tests pass.
 - Keep responses and code clean, idiomatic Rust without duplicating logic.
+
+## 5. Website & Documentation Consistency
+
+- Whenever a feature or milestone is added or changed, update `./website` (both the landing/feature page `website/src/pages/index.astro` and relevant docs in `website/src/content/docs/`) so that features, endpoints, metrics, and configuration examples stay consistent across code and docs when branches merge.
+- Verify website changes with `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` inside `website/`.
