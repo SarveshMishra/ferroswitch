@@ -30,7 +30,7 @@ docker run -d \
   -v $(pwd)/ferroswitch.toml:/etc/ferroswitch/ferroswitch.toml:ro \
   -e FERROSWITCH_CONFIG=/etc/ferroswitch/ferroswitch.toml \
   -e OPENAI_API_KEY="$OPENAI_API_KEY" \
-  ghcr.io/nullpointer-og/ferroswitch:latest
+  ghcr.io/sarveshmishra/ferroswitch:latest
 ```
 
 ## Building from Source
@@ -38,7 +38,7 @@ docker run -d \
 Requires **Rust 1.80+** (`cargo` and `rustc`):
 
 ```bash
-git clone https://github.com/nullpointer-og/ferroswitch.git
+git clone https://github.com/SarveshMishra/ferroswitch.git
 cd ferroswitch
 cargo build --release
 ./target/release/ferroswitch

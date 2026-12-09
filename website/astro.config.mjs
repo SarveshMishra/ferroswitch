@@ -15,7 +15,7 @@ export default defineConfig({
         alt: 'ferroswitch logo',
       },
       social: {
-        github: 'https://github.com/nullpointer-og/ferroswitch',
+        github: 'https://github.com/SarveshMishra/ferroswitch',
       },
       customCss: ['./src/styles/custom.css'],
       sidebar: [
