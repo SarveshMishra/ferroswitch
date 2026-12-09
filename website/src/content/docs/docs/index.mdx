@@ -1,0 +1,19 @@
+---
+title: Documentation Overview
+description: Learn how to install, configure, and operate ferroswitch, the single-binary Rust AI gateway.
+---
+
+`ferroswitch` is a clean-room, single-binary Rust AI gateway built for predictable P99 latency, zero-copy SSE streaming, weighted API key failover, and embedded SQLite virtual key governance.
+
+## Why ferroswitch?
+
+- **Zero GC pauses**: Written in Rust on `axum`, `tokio`, and `reqwest` with `ArcSwap` hot-reloaded configuration.
+- **Zero-copy SSE streaming**: Upstream `bytes::Bytes` chunks pass straight through to clients without full-body buffering.
+- **Embedded governance**: Virtual keys (`fs-vk-*`), RPM/TPM sliding windows, model allowlists, and token/USD budgets run on embedded SQLite (`sqlx`) with zero external database dependencies.
+- **100% Apache 2.0**: Every feature ships in one static binary with no enterprise paywalls.
+
+## Next Steps
+
+- [Install ferroswitch](/docs/getting-started/installation) via Cargo, Docker, or source.
+- Follow the [Quickstart guide](/docs/getting-started/quickstart) to route your first request.
+- Configure [Multi-Provider Routing](/docs/concepts/providers) and [Weighted Failover](/docs/concepts/failover).

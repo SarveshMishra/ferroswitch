@@ -63,6 +63,10 @@ fn state_with_anthropic(base_url: String, api_key: &str) -> AppState {
         openai: OpenAiProvider::new(),
         anthropic: AnthropicProvider::with_client(client),
         key_pool: ferroswitch::providers::routing::KeyPool::new(),
+        store: ferroswitch::store::VirtualKeyStore::in_memory_lazy(),
+        rate_limiter: ferroswitch::auth::RateLimiter::new(),
+        metrics: ferroswitch::telemetry::MetricsRegistry::new(),
+        mcp: ferroswitch::mcp::McpGateway::new(),
     }
 }
 

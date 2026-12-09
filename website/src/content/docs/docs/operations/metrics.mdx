@@ -1,0 +1,62 @@
+---
+title: Metrics & Tracing
+description: Monitor ferroswitch in production with Prometheus /metrics and structured tracing logs.
+---
+
+`ferroswitch` emits structured logs via `tracing` and exposes operational metrics for Prometheus scraping.
+
+## Health & Readiness
+
+Use `GET /health` for load balancer and Kubernetes probes:
+
+```bash
+curl http://localhost:8080/health
+```
+
+```json
+{ "status": "ok", "service": "ferroswitch" }
+```
+
+## Prometheus `/metrics`
+
+Scrape `GET /metrics` in Prometheus text exposition format (`0.0.4`):
+
+```yaml
+scrape_configs:
+  - job_name: ferroswitch
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["localhost:8080"]
+```
+
+Key exported series:
+
+- `ferroswitch_requests_total{provider,model,status}` — Total requests handled by the gateway.
+- `ferroswitch_request_duration_seconds{provider,model,status}` — End-to-end gateway latency histogram (`_bucket`, `_sum`, `_count`).
+- `ferroswitch_tokens_total{provider,model,type}` — Prompt (`type="prompt"`) and completion (`type="completion"`) token counters.
+
+Example response from `GET /metrics`:
+
+```text
+# HELP ferroswitch_requests_total Total number of chat completion requests handled by the gateway.
+# TYPE ferroswitch_requests_total counter
+ferroswitch_requests_total{provider="openai",model="gpt-4o-mini",status="200"} 1
+# HELP ferroswitch_request_duration_seconds End-to-end gateway request latency in seconds.
+# TYPE ferroswitch_request_duration_seconds histogram
+ferroswitch_request_duration_seconds_bucket{provider="openai",model="gpt-4o-mini",status="200",le="0.05"} 1
+ferroswitch_request_duration_seconds_bucket{provider="openai",model="gpt-4o-mini",status="200",le="+Inf"} 1
+ferroswitch_request_duration_seconds_sum{provider="openai",model="gpt-4o-mini",status="200"} 0.042000
+ferroswitch_request_duration_seconds_count{provider="openai",model="gpt-4o-mini",status="200"} 1
+# HELP ferroswitch_tokens_total Total number of prompt and completion tokens processed.
+# TYPE ferroswitch_tokens_total counter
+ferroswitch_tokens_total{provider="openai",model="gpt-4o-mini",type="prompt"} 12
+ferroswitch_tokens_total{provider="openai",model="gpt-4o-mini",type="completion"} 18
+```
+
+## Structured Tracing
+
+Control log verbosity with `RUST_LOG`:
+
+```bash
+RUST_LOG=ferroswitch=info,tower_http=info ferroswitch
+```
