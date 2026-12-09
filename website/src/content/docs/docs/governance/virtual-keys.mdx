@@ -1,0 +1,49 @@
+---
+title: Virtual Keys & Budgets
+description: Issue scoped fs-vk-* bearer tokens with RPM/TPM rate limits and budgets stored in embedded SQLite.
+---
+
+`ferroswitch` includes built-in virtual API key governance backed by embedded SQLite (`sqlx` with automatic migrations). No external Postgres or Redis instance is required.
+
+## Configuration
+
+Enable virtual key enforcement and protect the admin API in `ferroswitch.toml`:
+
+```toml
+[storage]
+database_url = "sqlite://ferroswitch.db"
+
+[auth]
+require_virtual_key = true
+admin_token = "env:FERROSWITCH_ADMIN_TOKEN"
+```
+
+## Creating a Virtual Key
+
+Raw tokens (`fs-vk-...`) are returned **once** at creation time and stored as SHA-256 hashes in SQLite:
+
+```bash
+curl -X POST http://localhost:8080/admin/keys \
+  -H "Authorization: Bearer $FERROSWITCH_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "backend-prod",
+    "allowed_models": ["openai/gpt-4o-mini", "anthropic/claude-3-5-sonnet-20241022"],
+    "rpm_limit": 120,
+    "tpm_limit": 200000,
+    "max_tokens_budget": 5000000,
+    "max_spend_usd": 25.00
+  }'
+```
+
+## Managing Keys
+
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `/admin/keys` | `POST` | Create a new virtual key (`fs-vk-...`) |
+| `/admin/keys` | `GET` | List all virtual keys and usage counters |
+| `/admin/keys/:id` | `GET` | Fetch a single virtual key by ID |
+| `/admin/keys/:id` | `PATCH` | Update limits, `enabled` status, or allowed models |
+| `/admin/keys/:id` | `DELETE` | Revoke and delete a virtual key |
+
+When a virtual key exceeds its `rpm_limit`, `tpm_limit`, `max_tokens_budget`, or `max_spend_usd`, `ferroswitch` rejects the request before touching upstream providers (`429 Too Many Requests` or `402 Payment Required`).
