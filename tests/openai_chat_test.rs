@@ -9,7 +9,7 @@ use axum::{
 };
 use ferroswitch::{
     config::{ApiKeyConfig, ConfigStore, GatewayConfig, ProviderConfig, ProviderKind},
-    providers::openai::OpenAiProvider,
+    providers::{anthropic::AnthropicProvider, openai::OpenAiProvider},
     schema::{ChatCompletionResponse, OpenAiErrorResponse},
     server::{build_router_with_state, AppState},
 };
@@ -37,6 +37,12 @@ fn state_with_openai(base_url: String, api_key: &str) -> AppState {
     AppState {
         config: config_with_openai(base_url, api_key),
         openai: OpenAiProvider::with_client(client),
+        anthropic: AnthropicProvider::new(),
+        key_pool: ferroswitch::providers::routing::KeyPool::new(),
+        store: ferroswitch::store::VirtualKeyStore::in_memory_lazy(),
+        rate_limiter: ferroswitch::auth::RateLimiter::new(),
+        metrics: ferroswitch::telemetry::MetricsRegistry::new(),
+        mcp: ferroswitch::mcp::McpGateway::new(),
     }
 }
 
@@ -54,6 +60,7 @@ fn config_with_openai(base_url: String, api_key: &str) -> ConfigStore {
                 ..ApiKeyConfig::default()
             }],
             models: vec!["gpt-4o-mini".to_string()],
+            fallbacks: Vec::new(),
             timeout_secs: Some(10),
             enabled: true,
         },

@@ -11,13 +11,63 @@ use crate::error::GatewayError;
 const DEFAULT_ADDR: &str = "0.0.0.0:8080";
 const DEFAULT_TIMEOUT_SECS: u64 = 60;
 const DEFAULT_KEY_WEIGHT: u32 = 1;
+const DEFAULT_MAX_RETRIES: usize = 2;
+const DEFAULT_KEY_COOLDOWN_SECS: u64 = 30;
+const DEFAULT_RETRY_BACKOFF_MS: u64 = 50;
+const DEFAULT_DATABASE_URL: &str = "sqlite::memory:";
 
 /// Top-level gateway configuration loaded from TOML and environment variables.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct GatewayConfig {
     pub server: ServerConfig,
+    pub routing: RoutingConfig,
+    pub storage: StorageConfig,
+    pub auth: AuthConfig,
     pub providers: BTreeMap<String, ProviderConfig>,
+    pub mcp_servers: BTreeMap<String, McpServerConfig>,
+}
+
+/// SQLite persistence configuration.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct StorageConfig {
+    pub database_url: String,
+}
+
+impl Default for StorageConfig {
+    fn default() -> Self {
+        Self {
+            database_url: DEFAULT_DATABASE_URL.to_string(),
+        }
+    }
+}
+
+/// Virtual API key authentication and admin access configuration.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct AuthConfig {
+    pub require_virtual_key: bool,
+    pub admin_token: Option<String>,
+}
+
+/// Key selection, retry, and failover configuration.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct RoutingConfig {
+    pub max_retries: usize,
+    pub key_cooldown_secs: u64,
+    pub retry_backoff_ms: u64,
+}
+
+impl Default for RoutingConfig {
+    fn default() -> Self {
+        Self {
+            max_retries: DEFAULT_MAX_RETRIES,
+            key_cooldown_secs: DEFAULT_KEY_COOLDOWN_SECS,
+            retry_backoff_ms: DEFAULT_RETRY_BACKOFF_MS,
+        }
+    }
 }
 
 /// HTTP server bind and timeout configuration.
@@ -67,6 +117,7 @@ pub struct ProviderConfig {
     pub base_url: Option<String>,
     pub keys: Vec<ApiKeyConfig>,
     pub models: Vec<String>,
+    pub fallbacks: Vec<String>,
     pub timeout_secs: Option<u64>,
     pub enabled: bool,
 }
@@ -78,6 +129,7 @@ impl Default for ProviderConfig {
             base_url: None,
             keys: Vec::new(),
             models: Vec::new(),
+            fallbacks: Vec::new(),
             timeout_secs: None,
             enabled: true,
         }
@@ -102,6 +154,29 @@ impl Default for ApiKeyConfig {
             value: String::new(),
             weight: DEFAULT_KEY_WEIGHT,
             models: Vec::new(),
+            enabled: true,
+        }
+    }
+}
+
+/// Configuration for an upstream HTTP MCP server.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct McpServerConfig {
+    pub url: String,
+    pub headers: BTreeMap<String, String>,
+    pub tools_to_execute: Vec<String>,
+    pub timeout_secs: Option<u64>,
+    pub enabled: bool,
+}
+
+impl Default for McpServerConfig {
+    fn default() -> Self {
+        Self {
+            url: String::new(),
+            headers: BTreeMap::new(),
+            tools_to_execute: Vec::new(),
+            timeout_secs: None,
             enabled: true,
         }
     }
@@ -153,6 +228,15 @@ impl GatewayConfig {
 
     fn expand_with(&mut self, lookup: &impl Fn(&str) -> Option<String>) -> Result<(), GatewayError> {
         self.server.addr = expand_env_vars_with(&self.server.addr, lookup)?;
+        self.storage.database_url = expand_env_vars_with(&self.storage.database_url, lookup)?;
+        if let Some(database_url) = lookup("FERROSWITCH_DATABASE_URL") {
+            if !database_url.trim().is_empty() {
+                self.storage.database_url = database_url;
+            }
+        }
+        if let Some(admin_token) = &self.auth.admin_token {
+            self.auth.admin_token = Some(expand_env_vars_with(admin_token, lookup)?);
+        }
 
         for provider in self.providers.values_mut() {
             if let Some(base_url) = &provider.base_url {
@@ -160,6 +244,13 @@ impl GatewayConfig {
             }
             for key in &mut provider.keys {
                 key.value = expand_env_vars_with(&key.value, lookup)?;
+            }
+        }
+
+        for mcp_server in self.mcp_servers.values_mut() {
+            mcp_server.url = expand_env_vars_with(&mcp_server.url, lookup)?;
+            for value in mcp_server.headers.values_mut() {
+                *value = expand_env_vars_with(value, lookup)?;
             }
         }
 
@@ -199,6 +290,32 @@ impl GatewayConfig {
                 if key.weight == 0 {
                     return Err(GatewayError::Config(format!(
                         "provider '{provider_name}' key[{idx}] weight must be greater than 0"
+                    )));
+                }
+            }
+        }
+
+        for (server_name, mcp_server) in &self.mcp_servers {
+            if !mcp_server.enabled {
+                continue;
+            }
+            if server_name.trim().is_empty() || server_name.contains('/') {
+                return Err(GatewayError::Config(format!(
+                    "mcp_server '{server_name}' name must be non-empty and must not contain '/'"
+                )));
+            }
+            let trimmed_url = mcp_server.url.trim();
+            if trimmed_url.is_empty()
+                || (!trimmed_url.starts_with("http://") && !trimmed_url.starts_with("https://"))
+            {
+                return Err(GatewayError::Config(format!(
+                    "mcp_server '{server_name}' url must start with http:// or https://"
+                )));
+            }
+            if let Some(timeout) = mcp_server.timeout_secs {
+                if timeout == 0 {
+                    return Err(GatewayError::Config(format!(
+                        "mcp_server '{server_name}' timeout_secs must be greater than 0"
                     )));
                 }
             }

@@ -1,0 +1,55 @@
+---
+title: Providers
+description: Configure OpenAI, Anthropic, and Gemini behind one OpenAI-compatible endpoint.
+---
+
+`ferroswitch` normalizes multi-provider traffic behind `POST /v1/chat/completions`. You select the target provider using the `provider/model` prefix in the `model` field (for example, `openai/gpt-4o-mini` or `anthropic/claude-3-5-sonnet-20241022`).
+
+## OpenAI
+
+OpenAI requests and SSE streams pass through directly using `reqwest` connection pooling and zero-copy `bytes::Bytes` frames:
+
+```toml
+[providers.openai]
+base_url = "https://api.openai.com/v1"
+
+[[providers.openai.keys]]
+id = "openai-prod-1"
+api_key = "env:OPENAI_API_KEY"
+weight = 80
+
+[[providers.openai.keys]]
+id = "openai-prod-2"
+api_key = "env:OPENAI_API_KEY_2"
+weight = 20
+```
+
+Any OpenAI-compatible upstream (vLLM, Ollama, Groq, Together, OpenRouter) can also be configured by overriding `base_url`.
+
+## Anthropic
+
+`ferroswitch` translates OpenAI chat completion payloads into Anthropic Messages API (`/v1/messages`) requests—extracting `system` messages, mapping `max_tokens` and `stop` sequences, and converting both JSON responses and Anthropic SSE events (`message_start`, `content_block_delta`, `message_delta`, `message_stop`) back into standard OpenAI format:
+
+```toml
+[providers.anthropic]
+base_url = "https://api.anthropic.com"
+
+[[providers.anthropic.keys]]
+id = "anthropic-main"
+api_key = "env:ANTHROPIC_API_KEY"
+weight = 100
+```
+
+## Gemini
+
+Google Gemini support follows the same provider block pattern in `ferroswitch.toml`:
+
+```toml
+[providers.gemini]
+base_url = "https://generativelanguage.googleapis.com/v1beta"
+
+[[providers.gemini.keys]]
+id = "gemini-main"
+api_key = "env:GEMINI_API_KEY"
+weight = 100
+```
