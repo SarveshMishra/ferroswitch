@@ -1,0 +1,9 @@
+[package]
+name = "ferroswitch"
+version = "0.1.0"
+edition = "2021"
+description = "High-performance Rust AI gateway for multi-provider routing, failover, and streaming"
+license = "Apache-2.0"
+repository = "https://github.com/nullpointer-og/ferroswitch"
+
+[dependencies]
