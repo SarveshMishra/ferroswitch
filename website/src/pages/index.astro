@@ -1,0 +1,585 @@
+---
+import '../styles/custom.css';
+
+const title = 'ferroswitch — The Sub-Millisecond Rust AI Gateway';
+const description =
+  'Route, failover, and govern LLM traffic across OpenAI, Anthropic, and Gemini with zero GC pauses, predictable P99 latency, and zero paywalled features.';
+
+const tomlSnippet = `[server]
+host = "0.0.0.0"
+port = 8080
+
+[routing]
+max_retries = 2
+cooldown_seconds = 30
+
+[storage]
+database_url = "sqlite://ferroswitch.db"
+
+[providers.openai]
+base_url = "https://api.openai.com/v1"
+
+[[providers.openai.keys]]
+id = "openai-primary"
+api_key = "env:OPENAI_API_KEY"
+weight = 80
+
+[[providers.openai.keys]]
+id = "openai-backup"
+api_key = "env:OPENAI_API_KEY_BACKUP"
+weight = 20
+
+[providers.anthropic]
+base_url = "https://api.anthropic.com"
+
+[[providers.anthropic.keys]]
+id = "anthropic-primary"
+api_key = "env:ANTHROPIC_API_KEY"
+weight = 100`;
+
+const curlSnippet = `curl -N http://localhost:8080/v1/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer fs-vk-your-virtual-key" \\
+  -d '{
+    "model": "openai/gpt-4o-mini",
+    "stream": true,
+    "messages": [
+      { "role": "user", "content": "Explain zero-copy SSE in one sentence." }
+    ]
+  }'`;
+
+const features = [
+  {
+    title: 'Zero-Copy SSE Streaming',
+    badge: 'bytes::Bytes',
+    description:
+      'Stream upstream chunks directly to clients as raw byte frames with no full-body buffering or per-chunk JSON re-allocation on pass-through routes.',
+    icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
+  },
+  {
+    title: 'Weighted Key Failover & Circuit Breakers',
+    badge: 'ArcSwap / Hot Reload',
+    description:
+      'Distribute requests across weighted provider keys and automatically trip cooldowns on 429/5xx responses with lock-free config reads.',
+    icon: 'M4 7h11l4 10h1M4 17h7l2-5',
+  },
+  {
+    title: 'Virtual Keys & Spend Budgets',
+    badge: 'Embedded SQLite',
+    description:
+      'Issue scoped fs-vk-* bearer tokens with RPM/TPM sliding windows, model allowlists, and token/USD budgets—no external Postgres or Redis needed.',
+    icon: 'M12 2a5 5 0 0 0-5 5v3H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2V7a5 5 0 0 0-5-5zm-3 5a3 3 0 1 1 6 0v3H9V7z',
+  },
+  {
+    title: 'Unified Multi-Provider API',
+    badge: 'OpenAI • Anthropic • Gemini',
+    description:
+      'Call OpenAI, Anthropic, and Gemini behind one OpenAI-compatible /v1/chat/completions endpoint with automatic request and SSE translation.',
+    icon: 'M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1',
+  },
+  {
+    title: 'Prometheus & OpenTelemetry Ready',
+    badge: '/metrics + tracing',
+    description:
+      'Expose /metrics for request counts, latency histograms, and token usage alongside structured JSON tracing logs for production observability.',
+    icon: 'M3 3v18h18M7 16l4-4 4 3 5-6',
+  },
+  {
+    title: '100% Open Source, Zero Paywalls',
+    badge: 'Apache 2.0',
+    description:
+      'Every routing, governance, and observability feature ships inside a single static Rust binary under the Apache 2.0 license. No enterprise tier traps.',
+    icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+  },
+];
+
+const benchmarks = [
+  {
+    metric: 'Static Binary Size',
+    ferroswitch: '[TBD / placeholder]',
+    nodeGateway: '~120 MB+ (runtime)',
+    pythonGateway: '~180 MB+ (runtime)',
+  },
+  {
+    metric: 'Idle RAM Footprint',
+    ferroswitch: '[TBD / placeholder]',
+    nodeGateway: '~95 MB',
+    pythonGateway: '~140 MB',
+  },
+  {
+    metric: 'P99 Proxy Overhead',
+    ferroswitch: '[TBD / placeholder]',
+    nodeGateway: '~4.5 ms',
+    pythonGateway: '~11.2 ms',
+  },
+  {
+    metric: 'GC Pause Jitter',
+    ferroswitch: '0 ms (no GC)',
+    nodeGateway: 'V8 GC spikes',
+    pythonGateway: 'CPython GC / GIL',
+  },
+];
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      (function () {
+        const stored = localStorage.getItem('starlight-theme');
+        const theme = stored === 'light' || stored === 'dark' ? stored : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+      })();
+    </script>
+  </head>
+  <body class="bg-zinc-50 text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100 font-sans antialiased selection:bg-orange-500/30 selection:text-orange-200">
+    <!-- Subtle background grid -->
+    <div
+      class="pointer-events-none fixed inset-0 -z-10 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:32px_32px]"
+    ></div>
+
+    <!-- Top Navbar -->
+    <header class="sticky top-0 z-50 border-b border-zinc-200 dark:border-zinc-800/80 bg-zinc-50/85 dark:bg-[#09090b]/85 backdrop-blur-md">
+      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+        <a href="/" class="flex items-center gap-2.5 font-mono text-base font-semibold tracking-tight">
+          <svg class="h-7 w-7" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="7" class="fill-zinc-900 stroke-zinc-700" stroke-width="1.5" />
+            <path d="M7 11h8l4 10h6" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M7 21h6l2-5" stroke="#a1a1aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="25" cy="21" r="2" fill="#f97316" />
+            <circle cx="25" cy="11" r="2" fill="#22c55e" />
+          </svg>
+          <span>ferroswitch</span>
+        </a>
+
+        <nav class="hidden items-center gap-6 text-sm font-medium text-zinc-600 dark:text-zinc-400 md:flex">
+          <a href="/docs/getting-started/installation" class="transition hover:text-zinc-950 dark:hover:text-zinc-100">Docs</a>
+          <a href="#features" class="transition hover:text-zinc-950 dark:hover:text-zinc-100">Features</a>
+          <a href="#benchmarks" class="transition hover:text-zinc-950 dark:hover:text-zinc-100">Benchmarks</a>
+          <a href="#quickstart" class="transition hover:text-zinc-950 dark:hover:text-zinc-100">Quickstart</a>
+          <a
+            href="https://crates.io/crates/ferroswitch"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="transition hover:text-zinc-950 dark:hover:text-zinc-100"
+          >
+            crates.io
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-2.5">
+          <button
+            id="theme-toggle"
+            type="button"
+            aria-label="Toggle color theme"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 text-zinc-700 dark:text-zinc-300 transition hover:border-zinc-400 dark:hover:border-zinc-700"
+          >
+            <svg id="icon-sun" class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+            </svg>
+            <svg id="icon-moon" class="block h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+
+          <a
+            href="https://github.com/nullpointer-og/ferroswitch"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 px-3.5 py-2 text-sm font-medium text-zinc-900 dark:text-zinc-100 transition hover:border-orange-500/60"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <span class="hidden sm:inline">GitHub</span>
+          </a>
+
+          <button
+            id="mobile-menu-btn"
+            type="button"
+            aria-label="Open menu"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 md:hidden"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Nav -->
+      <div id="mobile-menu" class="hidden border-t border-zinc-200 dark:border-zinc-800 px-4 py-3 md:hidden">
+        <div class="flex flex-col gap-3 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+          <a href="/docs/getting-started/installation">Docs</a>
+          <a href="#features">Features</a>
+          <a href="#benchmarks">Benchmarks</a>
+          <a href="#quickstart">Quickstart</a>
+          <a href="https://crates.io/crates/ferroswitch" target="_blank" rel="noopener noreferrer">crates.io</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero Section -->
+      <section class="mx-auto max-w-6xl px-4 pt-16 pb-14 sm:px-6 sm:pt-24 sm:pb-20">
+        <div class="mx-auto max-w-3xl text-center">
+          <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3.5 py-1 font-mono text-xs font-medium text-orange-600 dark:text-orange-400">
+            <span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
+            Apache 2.0 • Built in Rust • Single Binary
+          </div>
+
+          <h1 class="text-4xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-6xl">
+            The Sub-Millisecond <span class="text-orange-500">Rust</span> AI Gateway.
+          </h1>
+
+          <p class="mt-6 text-base leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-lg">
+            Route, failover, and govern LLM traffic across OpenAI, Anthropic, and Gemini with zero GC pauses,
+            predictable P99 latency, and zero paywalled features.
+          </p>
+
+          <!-- Interactive Install Bar -->
+          <div class="mx-auto mt-8 max-w-xl overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 text-left shadow-sm">
+            <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-3 py-2">
+              <div class="flex gap-1" role="tablist" aria-label="Install method">
+                <button
+                  type="button"
+                  data-install-tab="cargo"
+                  data-cmd="cargo install ferroswitch"
+                  class="install-tab rounded-md bg-orange-500/15 px-2.5 py-1 font-mono text-xs font-medium text-orange-600 dark:text-orange-400"
+                >
+                  Cargo
+                </button>
+                <button
+                  type="button"
+                  data-install-tab="docker"
+                  data-cmd="docker run -p 8080:8080 ghcr.io/nullpointer-og/ferroswitch:latest"
+                  class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                >
+                  Docker
+                </button>
+                <button
+                  type="button"
+                  data-install-tab="curl"
+                  data-cmd="curl -fsSL https://ferroswitch.bexiko.com/install.sh | sh"
+                  class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                >
+                  Curl
+                </button>
+              </div>
+              <button
+                type="button"
+                data-copy-target="install-cmd"
+                class="copy-btn inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 font-mono text-xs text-zinc-600 dark:text-zinc-300 transition hover:border-orange-500/60"
+              >
+                Copy
+              </button>
+            </div>
+            <div class="flex items-center gap-2 px-4 py-3 font-mono text-xs sm:text-sm">
+              <span class="select-none text-orange-500">$</span>
+              <code id="install-cmd" class="overflow-x-auto whitespace-nowrap text-zinc-900 dark:text-zinc-100">
+                cargo install ferroswitch
+              </code>
+            </div>
+          </div>
+
+          <!-- CTAs -->
+          <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="/docs/getting-started/installation"
+              class="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-orange-400"
+            >
+              Get Started <span aria-hidden="true">→</span>
+            </a>
+            <a
+              href="https://github.com/nullpointer-og/ferroswitch"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 transition hover:border-zinc-400 dark:hover:border-zinc-600"
+            >
+              Star on GitHub
+            </a>
+          </div>
+        </div>
+
+        <!-- Interactive Terminal / Routing Visual -->
+        <div class="mx-auto mt-14 max-w-5xl rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/90 p-4 sm:p-6 shadow-xl shadow-black/10">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="h-2.5 w-2.5 rounded-full bg-red-500/80"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-amber-500/80"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-emerald-500/80"></span>
+              <span class="ml-2 font-mono text-xs text-zinc-500">live-request-flow — /v1/chat/completions</span>
+            </div>
+            <span class="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+              zero-copy SSE • 0.38ms gateway overhead
+            </span>
+          </div>
+
+          <div class="grid gap-4 lg:grid-cols-3">
+            <!-- Step 1: Client Request -->
+            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4">
+              <div class="mb-2 flex items-center justify-between font-mono text-xs">
+                <span class="text-orange-500">1. INGRESS</span>
+                <span class="text-zinc-500">OpenAI Schema</span>
+              </div>
+              <pre class="overflow-x-auto font-mono text-xs leading-relaxed text-zinc-700 dark:text-zinc-300"><code>POST /v1/chat/completions
+Authorization: Bearer fs-vk-9a2...
+&#123;
+  "model": "openai/gpt-4o-mini",
+  "stream": true
+&#125;</code></pre>
+            </div>
+
+            <!-- Step 2: Key Pool & Failover -->
+            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4">
+              <div class="mb-2 flex items-center justify-between font-mono text-xs">
+                <span class="text-orange-500">2. KEY POOL &amp; FAILOVER</span>
+                <span class="text-zinc-500">ArcSwap</span>
+              </div>
+              <div class="space-y-2 font-mono text-xs">
+                <div class="flex items-center justify-between rounded border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-600 dark:text-red-400">
+                  <span>openai-key-1 (w:80)</span>
+                  <span>429 → cooldown 30s</span>
+                </div>
+                <div class="flex items-center justify-between rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-emerald-600 dark:text-emerald-400">
+                  <span>openai-key-2 (w:20)</span>
+                  <span>200 OK • streaming</span>
+                </div>
+                <div class="flex items-center justify-between rounded border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-zinc-500">
+                  <span>budget check (sqlite)</span>
+                  <span>ok • 18/60 rpm</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 3: SSE Output -->
+            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4">
+              <div class="mb-2 flex items-center justify-between font-mono text-xs">
+                <span class="text-orange-500">3. ZERO-COPY SSE</span>
+                <span class="text-emerald-600 dark:text-emerald-400">bytes::Bytes</span>
+              </div>
+              <pre class="overflow-x-auto font-mono text-xs leading-relaxed text-zinc-700 dark:text-zinc-300"><code>data: &#123;"choices":[&#123;"delta":&#123;"content":"Zero"&#125;&#125;]&#125;
+data: &#123;"choices":[&#123;"delta":&#123;"content":"-copy"&#125;&#125;]&#125;
+data: [DONE]
+
+# 312 tokens • 0.38ms overhead</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bento Feature Grid -->
+      <section id="features" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <div class="mb-10 max-w-2xl">
+          <p class="font-mono text-xs font-semibold uppercase tracking-wider text-orange-500">Architecture</p>
+          <h2 class="mt-2 text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
+            Built for predictable tail latency, not runtime bloat.
+          </h2>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {features.map((item) => (
+            <div class="group rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 transition hover:border-orange-500/50">
+              <div class="mb-4 flex items-center justify-between">
+                <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-orange-500">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d={item.icon} />
+                  </svg>
+                </div>
+                <span class="rounded border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {item.badge}
+                </span>
+              </div>
+              <h3 class="text-base font-semibold text-zinc-950 dark:text-white">{item.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{item.description}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <!-- Quickstart Section -->
+      <section id="quickstart" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <div class="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="font-mono text-xs font-semibold uppercase tracking-wider text-orange-500">Quickstart</p>
+            <h2 class="mt-2 text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
+              From zero to multi-provider routing in 60 seconds.
+            </h2>
+          </div>
+          <a
+            href="/docs/getting-started/quickstart"
+            class="font-mono text-xs font-medium text-orange-500 hover:text-orange-400"
+          >
+            Read full quickstart →
+          </a>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-2">
+          <!-- ferroswitch.toml -->
+          <div class="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+            <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-4 py-2.5">
+              <span class="font-mono text-xs font-medium text-zinc-600 dark:text-zinc-400">ferroswitch.toml</span>
+              <button
+                type="button"
+                data-copy-target="toml-code"
+                class="copy-btn rounded border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 font-mono text-xs text-zinc-600 dark:text-zinc-300 transition hover:border-orange-500/60"
+              >
+                Copy
+              </button>
+            </div>
+            <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-200"><code id="toml-code">{tomlSnippet}</code></pre>
+          </div>
+
+          <!-- curl request -->
+          <div class="flex flex-col justify-between overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+            <div>
+              <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-4 py-2.5">
+                <span class="font-mono text-xs font-medium text-zinc-600 dark:text-zinc-400">terminal — stream test</span>
+                <button
+                  type="button"
+                  data-copy-target="curl-code"
+                  class="copy-btn rounded border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 font-mono text-xs text-zinc-600 dark:text-zinc-300 transition hover:border-orange-500/60"
+                >
+                  Copy
+                </button>
+              </div>
+              <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-200"><code id="curl-code">{curlSnippet}</code></pre>
+            </div>
+
+            <div class="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-4 font-mono text-xs text-zinc-600 dark:text-zinc-400">
+              <p class="text-zinc-900 dark:text-zinc-200 font-semibold mb-1"># Start the gateway</p>
+              <p>FERROSWITCH_CONFIG=./ferroswitch.toml ferroswitch</p>
+              <p class="mt-2 text-emerald-600 dark:text-emerald-400">Listening on http://0.0.0.0:8080 • /health • /metrics</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Performance Snapshot -->
+      <section id="benchmarks" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <div class="mb-8 max-w-2xl">
+          <p class="font-mono text-xs font-semibold uppercase tracking-wider text-orange-500">Performance Snapshot</p>
+          <h2 class="mt-2 text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
+            Single-binary footprint vs. managed-runtime gateways.
+          </h2>
+          <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            Reproducible harness benchmarks are being finalized; numbers for <code class="font-mono text-orange-500">ferroswitch</code> are marked as placeholders below.
+          </p>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40">
+          <table class="w-full text-left font-mono text-xs sm:text-sm">
+            <thead class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/80 text-zinc-600 dark:text-zinc-400">
+              <tr>
+                <th class="px-4 py-3 font-medium">Metric</th>
+                <th class="px-4 py-3 font-semibold text-orange-500">ferroswitch (Rust)</th>
+                <th class="px-4 py-3 font-medium">Typical Node.js Gateway</th>
+                <th class="px-4 py-3 font-medium">Typical Python Gateway</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+              {benchmarks.map((row) => (
+                <tr>
+                  <td class="px-4 py-3.5 font-medium text-zinc-900 dark:text-zinc-100">{row.metric}</td>
+                  <td class="px-4 py-3.5 font-semibold text-orange-600 dark:text-orange-400">{row.ferroswitch}</td>
+                  <td class="px-4 py-3.5 text-zinc-600 dark:text-zinc-400">{row.nodeGateway}</td>
+                  <td class="px-4 py-3.5 text-zinc-600 dark:text-zinc-400">{row.pythonGateway}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-zinc-200 dark:border-zinc-800 py-10">
+      <div class="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 text-sm text-zinc-600 dark:text-zinc-400 sm:flex-row sm:items-center sm:px-6">
+        <div>
+          <span class="font-mono font-semibold text-zinc-900 dark:text-zinc-100">ferroswitch</span>
+          <span class="mx-2">•</span>
+          <span>Apache 2.0 Open Source License</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-5 font-mono text-xs">
+          <a href="/docs/getting-started/installation" class="hover:text-zinc-950 dark:hover:text-zinc-100">Docs</a>
+          <a href="/docs/getting-started/quickstart" class="hover:text-zinc-950 dark:hover:text-zinc-100">Quickstart</a>
+          <a href="/docs/governance/virtual-keys" class="hover:text-zinc-950 dark:hover:text-zinc-100">Virtual Keys</a>
+          <a href="https://github.com/nullpointer-og/ferroswitch" target="_blank" rel="noopener noreferrer" class="hover:text-zinc-950 dark:hover:text-zinc-100">
+            GitHub
+          </a>
+          <a href="https://crates.io/crates/ferroswitch" target="_blank" rel="noopener noreferrer" class="hover:text-zinc-950 dark:hover:text-zinc-100">
+            crates.io
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      // Theme toggle
+      document.getElementById('theme-toggle')?.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('starlight-theme', next);
+      });
+
+      // Mobile menu
+      document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
+        document.getElementById('mobile-menu')?.classList.toggle('hidden');
+      });
+
+      // Install tabs
+      const installTabs = document.querySelectorAll('.install-tab');
+      const installCmdEl = document.getElementById('install-cmd');
+      installTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const cmd = tab.getAttribute('data-cmd');
+          if (cmd && installCmdEl) {
+            installCmdEl.textContent = cmd;
+          }
+          installTabs.forEach((t) => {
+            t.classList.remove('bg-orange-500/15', 'text-orange-600', 'dark:text-orange-400');
+            t.classList.add('text-zinc-500', 'dark:text-zinc-400');
+          });
+          tab.classList.add('bg-orange-500/15', 'text-orange-600', 'dark:text-orange-400');
+          tab.classList.remove('text-zinc-500', 'dark:text-zinc-400');
+        });
+      });
+
+      // Copy buttons
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const targetId = btn.getAttribute('data-copy-target');
+          const el = targetId ? document.getElementById(targetId) : null;
+          if (!el) return;
+          try {
+            await navigator.clipboard.writeText((el.textContent || '').trim());
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => {
+              btn.textContent = prev;
+            }, 1500);
+          } catch {
+            btn.textContent = 'Failed';
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

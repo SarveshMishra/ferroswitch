@@ -1,0 +1,47 @@
+---
+title: Installation
+description: Install ferroswitch using Cargo, Docker, or by building from source.
+---
+
+`ferroswitch` compiles to a single static binary with zero runtime dependencies.
+
+## Cargo
+
+Install the latest release directly from `crates.io`:
+
+```bash
+cargo install ferroswitch
+```
+
+Verify the installation:
+
+```bash
+ferroswitch --version
+```
+
+## Docker
+
+Run the official container image and mount your `ferroswitch.toml` configuration:
+
+```bash
+docker run -d \
+  --name ferroswitch \
+  -p 8080:8080 \
+  -v $(pwd)/ferroswitch.toml:/etc/ferroswitch/ferroswitch.toml:ro \
+  -e FERROSWITCH_CONFIG=/etc/ferroswitch/ferroswitch.toml \
+  -e OPENAI_API_KEY="$OPENAI_API_KEY" \
+  ghcr.io/nullpointer-og/ferroswitch:latest
+```
+
+## Building from Source
+
+Requires **Rust 1.80+** (`cargo` and `rustc`):
+
+```bash
+git clone https://github.com/nullpointer-og/ferroswitch.git
+cd ferroswitch
+cargo build --release
+./target/release/ferroswitch
+```
+
+By default, `ferroswitch` binds to `0.0.0.0:8080` and exposes `/health` for readiness probes.

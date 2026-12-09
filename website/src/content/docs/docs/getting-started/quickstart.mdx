@@ -1,0 +1,71 @@
+---
+title: Quickstart
+description: Configure ferroswitch.toml and send your first OpenAI-compatible chat completion request.
+---
+
+Get `ferroswitch` routing traffic in under a minute.
+
+## 1. Create `ferroswitch.toml`
+
+Create a configuration file defining your server port, SQLite store, and upstream provider keys. Secrets can reference environment variables using the `env:` prefix:
+
+```toml
+[server]
+host = "0.0.0.0"
+port = 8080
+
+[routing]
+max_retries = 2
+cooldown_seconds = 30
+
+[storage]
+database_url = "sqlite://ferroswitch.db"
+
+[providers.openai]
+base_url = "https://api.openai.com/v1"
+
+[[providers.openai.keys]]
+id = "openai-primary"
+api_key = "env:OPENAI_API_KEY"
+weight = 100
+
+[providers.anthropic]
+base_url = "https://api.anthropic.com"
+
+[[providers.anthropic.keys]]
+id = "anthropic-primary"
+api_key = "env:ANTHROPIC_API_KEY"
+weight = 100
+```
+
+## 2. Start the Gateway
+
+```bash
+export OPENAI_API_KEY="sk-..."
+export ANTHROPIC_API_KEY="sk-ant-..."
+FERROSWITCH_CONFIG=./ferroswitch.toml ferroswitch
+```
+
+Check the health endpoint:
+
+```bash
+curl http://localhost:8080/health
+```
+
+## 3. Send a Streaming Request
+
+`ferroswitch` exposes an OpenAI-compatible `POST /v1/chat/completions` endpoint with zero-copy SSE pass-through when `"stream": true`:
+
+```bash
+curl -N http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-4o-mini",
+    "stream": true,
+    "messages": [
+      { "role": "user", "content": "Hello from ferroswitch!" }
+    ]
+  }'
+```
+
+To route to Anthropic instead, use `"model": "anthropic/claude-3-5-sonnet-20241022"` with the exact same request schema.

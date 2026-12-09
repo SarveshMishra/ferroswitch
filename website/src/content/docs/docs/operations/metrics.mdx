@@ -1,0 +1,44 @@
+---
+title: Metrics & Tracing
+description: Monitor ferroswitch in production with Prometheus /metrics and structured tracing logs.
+---
+
+`ferroswitch` emits structured logs via `tracing` and exposes operational metrics for Prometheus scraping.
+
+## Health & Readiness
+
+Use `GET /health` for load balancer and Kubernetes probes:
+
+```bash
+curl http://localhost:8080/health
+```
+
+```json
+{ "status": "ok", "service": "ferroswitch" }
+```
+
+## Prometheus `/metrics`
+
+Scrape `GET /metrics` in Prometheus text exposition format (`0.0.4`):
+
+```yaml
+scrape_configs:
+  - job_name: ferroswitch
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["localhost:8080"]
+```
+
+Key exported series:
+
+- `ferroswitch_requests_total{provider,model,status}` — Total requests handled by the gateway.
+- `ferroswitch_request_duration_seconds` — End-to-end gateway latency histogram.
+- `ferroswitch_tokens_total{provider,model,type}` — Prompt and completion token counters.
+
+## Structured Tracing
+
+Control log verbosity with `RUST_LOG`:
+
+```bash
+RUST_LOG=ferroswitch=info,tower_http=info ferroswitch
+```

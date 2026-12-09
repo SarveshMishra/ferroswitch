@@ -18,3 +18,7 @@ Linear Project: [ferroswitch](https://linear.app/oncallalert/project/ferroswitch
 8. [x] [SAAS-81](https://linear.app/oncallalert/issue/SAAS-81) — SQLite store (`sqlx` migrations) + virtual API keys (bearer token auth middleware, per-key RPM/TPM rate limiting and spend/token budgets, CRUD/validation tests) — Added `migrations/0001_virtual_keys.sql`, `src/store.rs` (`VirtualKeyStore` + SHA-256 token hashing), `src/auth.rs` (`RateLimiter` + bearer auth + budget/model checks), `/admin/keys` CRUD endpoints, and unit + mocked integration tests.
 9. [ ] [SAAS-82](https://linear.app/oncallalert/issue/SAAS-82) — Prometheus `GET /metrics` endpoint (request count, latency histogram, and prompt/completion token usage counters labeled by provider/model/status, integration test)
 10. [ ] [SAAS-83](https://linear.app/oncallalert/issue/SAAS-83) — MCP gateway / tool-routing support (upstream MCP server registry from config, `POST /mcp` JSON-RPC tool discovery/execution & `POST /v1/mcp/tool/execute` routing, mocked upstream MCP tests)
+
+## Website & Docs
+
+- [x] [SAAS-84](https://linear.app/oncallalert/issue/SAAS-84) — Open-source landing page (`/`) and Starlight MDX documentation (`/docs/*`) in `./website` with Astro, Starlight, Tailwind CSS, `CNAME` (`ferroswitch.bexiko.com`), and `.github/workflows/deploy-docs.yml` (`astro check && astro build` passing with 0 errors).
