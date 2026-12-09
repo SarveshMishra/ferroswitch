@@ -35,3 +35,20 @@
 html {
   scroll-behavior: smooth;
 }
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
+}
+
+.animate-float-delay {
+  animation: floatSlow 5.2s ease-in-out 1.2s infinite;
+}
