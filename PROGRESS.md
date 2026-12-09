@@ -1,0 +1,19 @@
+# Ferroswitch Progress
+
+Clean-room, single-binary Rust AI gateway. Behavioral and API-compatibility reference: `../bifrost`.
+
+Linear Project: [ferroswitch](https://linear.app/oncallalert/project/ferroswitch-3d64aa269ebb/overview) (`P-SAAS-7`)
+
+## Milestones
+
+1. [x] [SAAS-74](https://linear.app/oncallalert/issue/SAAS-74) — Project scaffold (`Cargo.toml` dependencies, `axum` server, `GET /health` endpoint returning JSON status, graceful shutdown, structured `tracing` logs, integration test)
+   - Added `Cargo.toml`, `src/{lib,main,error,server,telemetry}.rs`, and `tests/health_test.rs` with `axum` `GET /health`, `thiserror` error types, JSON `tracing`, and graceful shutdown.
+2. [ ] [SAAS-75](https://linear.app/oncallalert/issue/SAAS-75) — Config loader (TOML + env var expansion for server, providers, and weighted API keys; hot-reloadable via `ArcSwap`, unit tests)
+3. [ ] [SAAS-76](https://linear.app/oncallalert/issue/SAAS-76) — Unified request/response schema (OpenAI-compatible `POST /v1/chat/completions` request, response, usage, error, and streaming chunk types with `serde` round-trip tests)
+4. [ ] [SAAS-77](https://linear.app/oncallalert/issue/SAAS-77) — OpenAI provider adapter (non-streaming `POST /v1/chat/completions` via shared `reqwest` connection pool, auth headers, error mapping, mocked HTTP tests)
+5. [ ] [SAAS-78](https://linear.app/oncallalert/issue/SAAS-78) — Zero-copy SSE streaming (`bytes::Bytes` pass-through stream for `stream: true` on `POST /v1/chat/completions`, proper `text/event-stream` headers and `[DONE]` termination, mocked stream test)
+6. [ ] [SAAS-79](https://linear.app/oncallalert/issue/SAAS-79) — Anthropic provider adapter (OpenAI <-> Anthropic `/v1/messages` request/response conversion + SSE event translation to OpenAI chunk format, unit & mocked HTTP/SSE tests)
+7. [ ] [SAAS-80](https://linear.app/oncallalert/issue/SAAS-80) — Weighted API key selection + automatic retry/failover (weighted random key selection per provider, retry/cooldown on transient/429/5xx errors across keys and fallback providers, deterministic unit & mock tests)
+8. [ ] [SAAS-81](https://linear.app/oncallalert/issue/SAAS-81) — SQLite store (`sqlx` migrations) + virtual API keys (bearer token auth middleware, per-key RPM/TPM rate limiting and spend/token budgets, CRUD/validation tests)
+9. [ ] [SAAS-82](https://linear.app/oncallalert/issue/SAAS-82) — Prometheus `GET /metrics` endpoint (request count, latency histogram, and prompt/completion token usage counters labeled by provider/model/status, integration test)
+10. [ ] [SAAS-83](https://linear.app/oncallalert/issue/SAAS-83) — MCP gateway / tool-routing support (upstream MCP server registry from config, `POST /mcp` JSON-RPC tool discovery/execution & `POST /v1/mcp/tool/execute` routing, mocked upstream MCP tests)
