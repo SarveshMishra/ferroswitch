@@ -14,9 +14,9 @@ use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
 use crate::{
-    config::{ConfigStore, GatewayConfig},
+    config::{ConfigStore, GatewayConfig, ProviderKind},
     error::GatewayError,
-    providers::{openai::OpenAiProvider, resolve_openai_target},
+    providers::{anthropic::AnthropicProvider, openai::OpenAiProvider, resolve_target},
     schema::ChatCompletionRequest,
 };
 
@@ -25,14 +25,16 @@ use crate::{
 pub struct AppState {
     pub config: ConfigStore,
     pub openai: OpenAiProvider,
+    pub anthropic: AnthropicProvider,
 }
 
 impl AppState {
-    /// Creates a new [`AppState`] with a shared `OpenAiProvider` connection pool.
+    /// Creates a new [`AppState`] with shared provider connection pools.
     pub fn new(config: ConfigStore) -> Self {
         Self {
             config,
             openai: OpenAiProvider::new(),
+            anthropic: AnthropicProvider::new(),
         }
     }
 }
@@ -76,36 +78,63 @@ async fn chat_completions_handler(
     Json(mut request): Json<ChatCompletionRequest>,
 ) -> Result<Response, GatewayError> {
     let snapshot = state.config.snapshot();
-    let target = resolve_openai_target(&snapshot, &request.model)?;
+    let target = resolve_target(&snapshot, &request.model)?;
     request.model = target.model;
 
     if request.stream == Some(true) {
-        let stream = state
-            .openai
-            .chat_completions_stream(Some(&target.base_url), &target.api_key, &request)
-            .await?;
-
-        let mut response = Response::new(Body::from_stream(stream));
-        *response.status_mut() = StatusCode::OK;
-        let headers = response.headers_mut();
-        headers.insert(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("text/event-stream"),
-        );
-        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
-        headers.insert(
-            HeaderName::from_static("x-accel-buffering"),
-            HeaderValue::from_static("no"),
-        );
-        return Ok(response);
+        return match target.provider_kind {
+            ProviderKind::OpenAi | ProviderKind::Custom => {
+                let stream = state
+                    .openai
+                    .chat_completions_stream(Some(&target.base_url), &target.api_key, &request)
+                    .await?;
+                Ok(sse_response(stream))
+            }
+            ProviderKind::Anthropic => {
+                let stream = state
+                    .anthropic
+                    .chat_completions_stream(&target.base_url, &target.api_key, &request)
+                    .await?;
+                Ok(sse_response(stream))
+            }
+        };
     }
 
-    let response = state
-        .openai
-        .chat_completions(Some(&target.base_url), &target.api_key, &request)
-        .await?;
+    let response = match target.provider_kind {
+        ProviderKind::OpenAi | ProviderKind::Custom => {
+            state
+                .openai
+                .chat_completions(Some(&target.base_url), &target.api_key, &request)
+                .await?
+        }
+        ProviderKind::Anthropic => {
+            state
+                .anthropic
+                .chat_completions(&target.base_url, &target.api_key, &request)
+                .await?
+        }
+    };
 
     Ok(Json(response).into_response())
+}
+
+fn sse_response<S>(stream: S) -> Response
+where
+    S: futures_util::Stream<Item = Result<bytes::Bytes, GatewayError>> + Send + 'static,
+{
+    let mut response = Response::new(Body::from_stream(stream));
+    *response.status_mut() = StatusCode::OK;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/event-stream"),
+    );
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    headers.insert(
+        HeaderName::from_static("x-accel-buffering"),
+        HeaderValue::from_static("no"),
+    );
+    response
 }
 
 /// Binds to `addr` and serves HTTP traffic until a shutdown signal is received.

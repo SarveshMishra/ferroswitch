@@ -9,7 +9,7 @@ use axum::{
 };
 use ferroswitch::{
     config::{ApiKeyConfig, ConfigStore, GatewayConfig, ProviderConfig, ProviderKind},
-    providers::openai::OpenAiProvider,
+    providers::{anthropic::AnthropicProvider, openai::OpenAiProvider},
     schema::{ChatCompletionResponse, OpenAiErrorResponse},
     server::{build_router_with_state, AppState},
 };
@@ -37,6 +37,7 @@ fn state_with_openai(base_url: String, api_key: &str) -> AppState {
     AppState {
         config: config_with_openai(base_url, api_key),
         openai: OpenAiProvider::with_client(client),
+        anthropic: AnthropicProvider::new(),
     }
 }
 
