@@ -215,18 +215,18 @@ const benchmarks = [
           </div>
 
           <!-- Full-Width Converging/Fanning Flow Stage with Center Hub + Install Bar (Desktop) -->
-          <div class="relative mx-auto mt-8 hidden h-[390px] w-full lg:block">
-            <!-- Precision Full-Width SVG Strings (userSpaceOnUse gradients so horizontal center strings render!) -->
+          <div class="relative mx-auto mt-4 hidden h-[520px] w-full lg:block">
+            <!-- Precision Full-Width SVG Strings spanning full vertical height (viewBox 1440x520) -->
             <svg
               class="pointer-events-none absolute inset-0 h-full w-full"
-              viewBox="0 0 1440 390"
+              viewBox="0 0 1440 520"
               preserveAspectRatio="none"
               fill="none"
               aria-hidden="true"
             >
               <defs>
-                <linearGradient id="inGrad" gradientUnits="userSpaceOnUse" x1="180" y1="0" x2="470" y2="0">
-                  <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.25" />
+                <linearGradient id="inGrad" gradientUnits="userSpaceOnUse" x1="160" y1="0" x2="470" y2="0">
+                  <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.22" />
                   <stop offset="100%" stop-color="#e26d3b" stop-opacity="0.75" />
                 </linearGradient>
                 <linearGradient id="outGradTeal" gradientUnits="userSpaceOnUse" x1="970" y1="0" x2="1220" y2="0">
@@ -239,84 +239,87 @@ const benchmarks = [
                 </linearGradient>
               </defs>
 
-              <!-- 3 Left Ingress Strings -> Center Hub (x=470) -->
-              <path id="in-1" d="M 190 78 C 320 78, 360 180, 470 180" stroke="url(#inGrad)" stroke-width="1.5" />
-              <path id="in-2" d="M 160 195 L 470 195" stroke="url(#inGrad)" stroke-width="1.75" />
-              <path id="in-3" d="M 155 312 C 320 312, 360 210, 470 210" stroke="url(#inGrad)" stroke-width="1.5" />
+              <!-- Ambient wide-sweeping corner threads -->
+              <path d="M -20 12 C 260 28, 370 195, 470 220" stroke="url(#inGrad)" stroke-width="1" opacity="0.45" />
+              <path d="M -20 508 C 260 492, 370 325, 470 300" stroke="url(#inGrad)" stroke-width="1" opacity="0.45" />
+              <path d="M 970 220 C 1090 195, 1180 28, 1460 12" stroke="url(#outGradTeal)" stroke-width="1" opacity="0.45" />
+              <path d="M 970 300 C 1090 325, 1180 492, 1460 508" stroke="url(#outGradCopper)" stroke-width="1" opacity="0.45" />
 
-              <!-- 5 Right Egress Strings from Center Hub (x=970) -> Right Provider Nodes (x=1220) -->
-              <path id="out-1" d="M 970 175 C 1075 165, 1105 46, 1220 46" stroke="url(#outGradTeal)" stroke-width="1.5" />
-              <path id="out-2" d="M 970 185 C 1075 180, 1105 120, 1220 120" stroke="url(#outGradCopper)" stroke-width="1.5" />
-              <path id="out-3" d="M 970 195 L 1220 195" stroke="url(#outGradTeal)" stroke-width="1.75" />
-              <path id="out-4" d="M 970 205 C 1075 210, 1105 270, 1220 270" stroke="url(#outGradCopper)" stroke-width="1.5" />
-              <path id="out-5" d="M 970 215 C 1075 225, 1105 344, 1220 344" stroke="url(#outGradTeal)" stroke-width="1.5" />
+              <!-- 6 Left Ingress Endpoint Strings -> Center Hub (x=470) -->
+              <path id="in-1" d="M 210 42 C 330 42, 365 228, 470 228" stroke="url(#inGrad)" stroke-width="1.5" />
+              <path id="in-2" d="M 185 129 C 315 129, 365 241, 470 241" stroke="url(#inGrad)" stroke-width="1.5" />
+              <path id="in-3" d="M 180 216 C 315 216, 365 254, 470 254" stroke="url(#inGrad)" stroke-width="1.5" />
+              <path id="in-4" d="M 165 304 C 315 304, 365 266, 470 266" stroke="url(#inGrad)" stroke-width="1.5" />
+              <path id="in-5" d="M 140 391 C 315 391, 365 279, 470 279" stroke="url(#inGrad)" stroke-width="1.5" />
+              <path id="in-6" d="M 195 478 C 330 478, 365 292, 470 292" stroke="url(#inGrad)" stroke-width="1.5" />
+
+              <!-- 6 Right Egress Provider Strings from Center Hub (x=970) -> Right Provider Nodes (x=1220) -->
+              <path id="out-1" d="M 970 228 C 1075 228, 1105 42, 1220 42" stroke="url(#outGradTeal)" stroke-width="1.5" />
+              <path id="out-2" d="M 970 241 C 1075 241, 1105 129, 1220 129" stroke="url(#outGradCopper)" stroke-width="1.5" />
+              <path id="out-3" d="M 970 254 C 1075 254, 1105 216, 1220 216" stroke="url(#outGradTeal)" stroke-width="1.5" />
+              <path id="out-4" d="M 970 266 C 1075 266, 1105 304, 1220 304" stroke="url(#outGradCopper)" stroke-width="1.5" />
+              <path id="out-5" d="M 970 279 C 1075 279, 1105 391, 1220 391" stroke="url(#outGradTeal)" stroke-width="1.5" />
+              <path id="out-6" d="M 970 292 C 1075 292, 1105 478, 1220 478" stroke="url(#outGradCopper)" stroke-width="1.5" />
 
               <!-- Animated Request Pulses (Left -> Center) -->
-              <circle r="3.5" fill="#e26d3b">
-                <animateMotion dur="2.6s" repeatCount="indefinite" begin="0s">
-                  <mpath href="#in-1" />
-                </animateMotion>
-              </circle>
-              <circle r="3.5" fill="#2dd4bf">
-                <animateMotion dur="2.2s" repeatCount="indefinite" begin="0.7s">
-                  <mpath href="#in-2" />
-                </animateMotion>
-              </circle>
-              <circle r="3.5" fill="#e26d3b">
-                <animateMotion dur="2.8s" repeatCount="indefinite" begin="0.3s">
-                  <mpath href="#in-3" />
-                </animateMotion>
-              </circle>
+              <circle r="3.5" fill="#e26d3b"><animateMotion dur="2.7s" repeatCount="indefinite" begin="0s"><mpath href="#in-1" /></animateMotion></circle>
+              <circle r="3.5" fill="#2dd4bf"><animateMotion dur="2.3s" repeatCount="indefinite" begin="0.6s"><mpath href="#in-2" /></animateMotion></circle>
+              <circle r="3.5" fill="#e26d3b"><animateMotion dur="2.5s" repeatCount="indefinite" begin="1.1s"><mpath href="#in-3" /></animateMotion></circle>
+              <circle r="3.5" fill="#2dd4bf"><animateMotion dur="2.2s" repeatCount="indefinite" begin="0.3s"><mpath href="#in-4" /></animateMotion></circle>
+              <circle r="3.5" fill="#e26d3b"><animateMotion dur="2.8s" repeatCount="indefinite" begin="0.9s"><mpath href="#in-5" /></animateMotion></circle>
+              <circle r="3.5" fill="#2dd4bf"><animateMotion dur="3.0s" repeatCount="indefinite" begin="1.5s"><mpath href="#in-6" /></animateMotion></circle>
 
               <!-- Animated Routed Pulses (Center -> Providers) -->
-              <circle r="3.5" fill="#2dd4bf">
-                <animateMotion dur="2.4s" repeatCount="indefinite" begin="0.2s">
-                  <mpath href="#out-1" />
-                </animateMotion>
-              </circle>
-              <circle r="3.5" fill="#e26d3b">
-                <animateMotion dur="2.7s" repeatCount="indefinite" begin="0.9s">
-                  <mpath href="#out-2" />
-                </animateMotion>
-              </circle>
-              <circle r="3.5" fill="#2dd4bf">
-                <animateMotion dur="2.1s" repeatCount="indefinite" begin="0.4s">
-                  <mpath href="#out-3" />
-                </animateMotion>
-              </circle>
-              <circle r="3.5" fill="#e26d3b">
-                <animateMotion dur="2.9s" repeatCount="indefinite" begin="1.2s">
-                  <mpath href="#out-4" />
-                </animateMotion>
-              </circle>
-              <circle r="3.5" fill="#2dd4bf">
-                <animateMotion dur="2.6s" repeatCount="indefinite" begin="0.6s">
-                  <mpath href="#out-5" />
-                </animateMotion>
-              </circle>
+              <circle r="3.5" fill="#2dd4bf"><animateMotion dur="2.6s" repeatCount="indefinite" begin="0.2s"><mpath href="#out-1" /></animateMotion></circle>
+              <circle r="3.5" fill="#e26d3b"><animateMotion dur="2.4s" repeatCount="indefinite" begin="0.8s"><mpath href="#out-2" /></animateMotion></circle>
+              <circle r="3.5" fill="#2dd4bf"><animateMotion dur="2.1s" repeatCount="indefinite" begin="0.4s"><mpath href="#out-3" /></animateMotion></circle>
+              <circle r="3.5" fill="#e26d3b"><animateMotion dur="2.5s" repeatCount="indefinite" begin="1.2s"><mpath href="#out-4" /></animateMotion></circle>
+              <circle r="3.5" fill="#2dd4bf"><animateMotion dur="2.7s" repeatCount="indefinite" begin="0.5s"><mpath href="#out-5" /></animateMotion></circle>
+              <circle r="3.5" fill="#e26d3b"><animateMotion dur="2.9s" repeatCount="indefinite" begin="1.4s"><mpath href="#out-6" /></animateMotion></circle>
             </svg>
 
-            <!-- Left Floating Request Nodes (Aligned to y=78 (20%), y=195 (50%), y=312 (80%)) -->
-            <div class="animate-float-slow absolute left-0 top-[20%] -translate-y-1/2">
-              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 font-mono text-xs shadow-md backdrop-blur">
+            <!-- Left Floating Endpoint Nodes (Aligned to y=42 (8%), 129 (24.8%), 216 (41.5%), 304 (58.5%), 391 (75.2%), 478 (92%)) -->
+            <div class="animate-float-slow absolute left-0 top-[8%] -translate-y-1/2">
+              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3 py-2 font-mono text-xs shadow-md backdrop-blur">
                 <span class="rounded bg-[#e26d3b]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#c84b1c] dark:text-[#f08858]">POST</span>
                 <span class="text-[#52525b] dark:text-[#cbd5e1]">/v1/chat/completions</span>
               </div>
             </div>
 
-            <div class="animate-float-delay absolute left-0 top-1/2 -translate-y-1/2">
-              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 font-mono text-xs shadow-md backdrop-blur">
+            <div class="animate-float-delay absolute left-0 top-[24.8%] -translate-y-1/2">
+              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3 py-2 font-mono text-xs shadow-md backdrop-blur">
+                <span class="rounded bg-[#e26d3b]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#c84b1c] dark:text-[#f08858]">POST</span>
+                <span class="text-[#52525b] dark:text-[#cbd5e1]">/v1/responses</span>
+              </div>
+            </div>
+
+            <div class="animate-float-slow absolute left-0 top-[41.5%] -translate-y-1/2">
+              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3 py-2 font-mono text-xs shadow-md backdrop-blur">
+                <span class="rounded bg-[#e26d3b]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#c84b1c] dark:text-[#f08858]">POST</span>
+                <span class="text-[#52525b] dark:text-[#cbd5e1]">/v1/messages</span>
+              </div>
+            </div>
+
+            <div class="animate-float-delay absolute left-0 top-[58.5%] -translate-y-1/2">
+              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3 py-2 font-mono text-xs shadow-md backdrop-blur">
                 <span class="h-2 w-2 rounded-full bg-[#2dd4bf]"></span>
                 <span class="text-[#64748b]">Bearer</span>
                 <span class="font-semibold text-[#0f766e] dark:text-[#2dd4bf]">fs-vk-*</span>
               </div>
             </div>
 
-            <div class="animate-float-slow absolute left-0 top-[80%] -translate-y-1/2">
-              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 font-mono text-xs shadow-md backdrop-blur">
-                <span class="text-[#64748b]">stream:</span>
-                <span class="font-semibold text-[#141416] dark:text-white">true</span>
-                <span class="rounded bg-[#2dd4bf]/10 px-1.5 py-0.5 text-[10px] text-[#0f766e] dark:text-[#2dd4bf]">SSE</span>
+            <div class="animate-float-slow absolute left-0 top-[75.2%] -translate-y-1/2">
+              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3 py-2 font-mono text-xs shadow-md backdrop-blur">
+                <span class="rounded bg-[#2dd4bf]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#0f766e] dark:text-[#2dd4bf]">MCP</span>
+                <span class="text-[#52525b] dark:text-[#cbd5e1]">/mcp</span>
+              </div>
+            </div>
+
+            <div class="animate-float-delay absolute left-0 top-[92%] -translate-y-1/2">
+              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3 py-2 font-mono text-xs shadow-md backdrop-blur">
+                <span class="rounded bg-[#2dd4bf]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#0f766e] dark:text-[#2dd4bf]">GET</span>
+                <span class="text-[#52525b] dark:text-[#cbd5e1]">/metrics</span>
+                <span class="text-[#64748b]">• SSE</span>
               </div>
             </div>
 
@@ -408,9 +411,9 @@ const benchmarks = [
               </div>
             </div>
 
-            <!-- Right Floating Provider OG Logos (Aligned to y=46 (11.8%), y=120 (30.8%), y=195 (50%), y=270 (69.2%), y=344 (88.2%)) -->
-            <!-- Slot 0: OpenAI <-> DeepSeek -->
-            <div class="animate-float-slow absolute right-0 top-[11.8%] w-[216px] -translate-y-1/2">
+            <!-- Right Floating Provider OG Logos (Aligned to y=42 (8%), 129 (24.8%), 216 (41.5%), 304 (58.5%), 391 (75.2%), 478 (92%)) -->
+            <!-- Slot 0 -->
+            <div class="animate-float-slow absolute right-0 top-[8%] w-[216px] -translate-y-1/2">
               <div id="slot-0" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#2dd4bf]/60">
                 <span id="slot-0-icon" class="shrink-0">
                   <svg class="h-5 w-5 text-[#141416] dark:text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -424,8 +427,8 @@ const benchmarks = [
               </div>
             </div>
 
-            <!-- Slot 1: Anthropic <-> Qwen -->
-            <div class="animate-float-delay absolute right-0 top-[30.8%] w-[216px] -translate-y-1/2">
+            <!-- Slot 1 -->
+            <div class="animate-float-delay absolute right-0 top-[24.8%] w-[216px] -translate-y-1/2">
               <div id="slot-1" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#e26d3b]/60">
                 <span id="slot-1-icon" class="shrink-0">
                   <svg class="h-5 w-5 text-[#e26d3b]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -439,8 +442,8 @@ const benchmarks = [
               </div>
             </div>
 
-            <!-- Slot 2: Google Gemini <-> DeepSeek R1 -->
-            <div class="animate-float-slow absolute right-0 top-1/2 w-[216px] -translate-y-1/2">
+            <!-- Slot 2 -->
+            <div class="animate-float-slow absolute right-0 top-[41.5%] w-[216px] -translate-y-1/2">
               <div id="slot-2" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#2dd4bf]/60">
                 <span id="slot-2-icon" class="shrink-0">
                   <svg class="h-5 w-5 text-[#2dd4bf]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -454,8 +457,8 @@ const benchmarks = [
               </div>
             </div>
 
-            <!-- Slot 3: DeepSeek <-> Mistral -->
-            <div class="animate-float-delay absolute right-0 top-[69.2%] w-[216px] -translate-y-1/2">
+            <!-- Slot 3 -->
+            <div class="animate-float-delay absolute right-0 top-[58.5%] w-[216px] -translate-y-1/2">
               <div id="slot-3" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#e26d3b]/60">
                 <span id="slot-3-icon" class="shrink-0">
                   <svg class="h-5 w-5 text-[#38bdf8]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -469,8 +472,8 @@ const benchmarks = [
               </div>
             </div>
 
-            <!-- Slot 4: Qwen / vLLM <-> Meta Llama -->
-            <div class="animate-float-slow absolute right-0 top-[88.2%] w-[216px] -translate-y-1/2">
+            <!-- Slot 4 -->
+            <div class="animate-float-slow absolute right-0 top-[75.2%] w-[216px] -translate-y-1/2">
               <div id="slot-4" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#2dd4bf]/60">
                 <span id="slot-4-icon" class="shrink-0">
                   <svg class="h-5 w-5 text-[#a78bfa]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -479,7 +482,22 @@ const benchmarks = [
                 </span>
                 <div class="text-left">
                   <div id="slot-4-name" class="text-xs font-semibold leading-none">Qwen</div>
-                  <div id="slot-4-model" class="mt-0.5 font-mono text-[10px] text-[#64748b]">qwen-2.5-72b</div>
+                  <div id="slot-4-model" class="mt-0.5 font-mono text-[10px] text-[#64748b]">qwen-2.5-72b / qwq</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Slot 5 -->
+            <div class="animate-float-delay absolute right-0 top-[92%] w-[216px] -translate-y-1/2">
+              <div id="slot-5" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#e26d3b]/60">
+                <span id="slot-5-icon" class="shrink-0">
+                  <svg class="h-5 w-5 text-[#f59e0b]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M3 4h4v4H3V4zm14 0h4v4h-4V4zM3 8h8v4H3V8zm10 0h8v4h-8V8zM3 12h18v4H3v-4zm0 4h4v4H3v-4zm7 0h4v4h-4v-4zm7 0h4v4h-4v-4z"/>
+                  </svg>
+                </span>
+                <div class="text-left">
+                  <div id="slot-5-name" class="text-xs font-semibold leading-none">Mistral</div>
+                  <div id="slot-5-model" class="mt-0.5 font-mono text-[10px] text-[#64748b]">mistral-large</div>
                 </div>
               </div>
             </div>
@@ -951,7 +969,7 @@ data: [DONE]</code></pre>
       let rotationStep = 0;
       setInterval(() => {
         rotationStep = (rotationStep + 1) % providerPool.length;
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 6; i++) {
           const item = providerPool[(rotationStep + i) % providerPool.length];
           const card = document.getElementById(`slot-${i}`);
           const iconEl = document.getElementById(`slot-${i}-icon`);
