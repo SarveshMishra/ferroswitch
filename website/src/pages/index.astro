@@ -48,51 +48,6 @@ const curlSnippet = `curl -N http://localhost:8080/v1/chat/completions \\
     ]
   }'`;
 
-const features = [
-  {
-    title: 'Zero-Copy SSE Streaming',
-    badge: 'bytes::Bytes',
-    description:
-      'Stream upstream chunks directly to clients as raw byte frames with no full-body buffering or per-chunk JSON re-allocation on pass-through routes.',
-    icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
-  },
-  {
-    title: 'Weighted Key Failover & Circuit Breakers',
-    badge: 'ArcSwap / Hot Reload',
-    description:
-      'Distribute requests across weighted provider keys and automatically trip cooldowns on 429/5xx responses with lock-free config reads.',
-    icon: 'M4 7h11l4 10h1M4 17h7l2-5',
-  },
-  {
-    title: 'Virtual Keys & Spend Budgets',
-    badge: 'Embedded SQLite',
-    description:
-      'Issue scoped fs-vk-* bearer tokens with RPM/TPM sliding windows, model allowlists, and token/USD budgets—no external Postgres or Redis needed.',
-    icon: 'M12 2a5 5 0 0 0-5 5v3H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2V7a5 5 0 0 0-5-5zm-3 5a3 3 0 1 1 6 0v3H9V7z',
-  },
-  {
-    title: 'Unified Multi-Provider API',
-    badge: 'OpenAI • Anthropic • Gemini',
-    description:
-      'Call OpenAI, Anthropic, and Gemini behind one OpenAI-compatible /v1/chat/completions endpoint with automatic request and SSE translation.',
-    icon: 'M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1',
-  },
-  {
-    title: 'Prometheus & OpenTelemetry Ready',
-    badge: '/metrics + tracing',
-    description:
-      'Expose /metrics for request counts, latency histograms, and token usage alongside structured JSON tracing logs for production observability.',
-    icon: 'M3 3v18h18M7 16l4-4 4 3 5-6',
-  },
-  {
-    title: '100% Open Source, Zero Paywalls',
-    badge: 'Apache 2.0',
-    description:
-      'Every routing, governance, and observability feature ships inside a single static Rust binary under the Apache 2.0 license. No enterprise tier traps.',
-    icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
-  },
-];
-
 const benchmarks = [
   {
     metric: 'Static Binary Size',
@@ -143,53 +98,57 @@ const benchmarks = [
       })();
     </script>
   </head>
-  <body class="bg-zinc-50 text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100 font-sans antialiased selection:bg-orange-500/30 selection:text-orange-200">
-    <!-- Subtle background grid -->
+
+  <body class="bg-[#f6f5f1] text-[#141416] dark:bg-[#07080a] dark:text-[#eef0f4] font-sans antialiased selection:bg-[#e26d3b]/25">
+    <!-- Subtle radial glow + technical dot matrix -->
     <div
-      class="pointer-events-none fixed inset-0 -z-10 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:32px_32px]"
+      class="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(circle_at_15%_10%,rgba(226,109,59,0.10),transparent_38%),radial-gradient(circle_at_85%_20%,rgba(45,212,191,0.07),transparent_36%)]"
     ></div>
 
     <!-- Top Navbar -->
-    <header class="sticky top-0 z-50 border-b border-zinc-200 dark:border-zinc-800/80 bg-zinc-50/85 dark:bg-[#09090b]/85 backdrop-blur-md">
+    <header class="sticky top-0 z-50 border-b border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1]/85 dark:bg-[#07080a]/85 backdrop-blur-md">
       <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
         <a href="/" class="flex items-center gap-2.5 font-mono text-base font-semibold tracking-tight">
           <svg class="h-7 w-7" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect width="32" height="32" rx="7" class="fill-zinc-900 stroke-zinc-700" stroke-width="1.5" />
-            <path d="M7 11h8l4 10h6" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M7 21h6l2-5" stroke="#a1a1aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-            <circle cx="25" cy="21" r="2" fill="#f97316" />
-            <circle cx="25" cy="11" r="2" fill="#22c55e" />
+            <rect width="32" height="32" rx="7" class="fill-[#141416] stroke-[#2b313c]" stroke-width="1.5" />
+            <path d="M7 11h8l4 10h6" stroke="#e26d3b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M7 21h6l2-5" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="25" cy="21" r="2" fill="#e26d3b" />
+            <circle cx="25" cy="11" r="2" fill="#2dd4bf" />
           </svg>
           <span>ferroswitch</span>
+          <span class="hidden rounded border border-[#e4e2dc] dark:border-[#1b1f27] px-1.5 py-0.5 text-[10px] font-medium text-[#64748b] sm:inline">
+            v0.1
+          </span>
         </a>
 
-        <nav class="hidden items-center gap-6 text-sm font-medium text-zinc-600 dark:text-zinc-400 md:flex">
-          <a href="/docs/getting-started/installation" class="transition hover:text-zinc-950 dark:hover:text-zinc-100">Docs</a>
-          <a href="#features" class="transition hover:text-zinc-950 dark:hover:text-zinc-100">Features</a>
-          <a href="#benchmarks" class="transition hover:text-zinc-950 dark:hover:text-zinc-100">Benchmarks</a>
-          <a href="#quickstart" class="transition hover:text-zinc-950 dark:hover:text-zinc-100">Quickstart</a>
+        <nav class="hidden items-center gap-7 text-sm font-medium text-[#52525b] dark:text-[#94a3b8] md:flex">
+          <a href="/docs/getting-started/installation" class="transition hover:text-[#141416] dark:hover:text-white">Docs</a>
+          <a href="#features" class="transition hover:text-[#141416] dark:hover:text-white">Features</a>
+          <a href="#benchmarks" class="transition hover:text-[#141416] dark:hover:text-white">Benchmarks</a>
+          <a href="#quickstart" class="transition hover:text-[#141416] dark:hover:text-white">Quickstart</a>
           <a
             href="https://crates.io/crates/ferroswitch"
             target="_blank"
             rel="noopener noreferrer"
-            class="transition hover:text-zinc-950 dark:hover:text-zinc-100"
+            class="transition hover:text-[#141416] dark:hover:text-white"
           >
             crates.io
           </a>
         </nav>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2">
           <button
             id="theme-toggle"
             type="button"
             aria-label="Toggle color theme"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 text-zinc-700 dark:text-zinc-300 transition hover:border-zinc-400 dark:hover:border-zinc-700"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] text-[#52525b] dark:text-[#94a3b8] transition hover:border-[#e26d3b]/60"
           >
-            <svg id="icon-sun" class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="4" />
               <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
             </svg>
-            <svg id="icon-moon" class="block h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg class="block h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
             </svg>
           </button>
@@ -198,7 +157,7 @@ const benchmarks = [
             href="https://github.com/SarveshMishra/ferroswitch"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 px-3.5 py-2 text-sm font-medium text-zinc-900 dark:text-zinc-100 transition hover:border-orange-500/60"
+            class="inline-flex items-center gap-2 rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3.5 py-2 text-sm font-medium transition hover:border-[#e26d3b]/60"
           >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path
@@ -214,7 +173,7 @@ const benchmarks = [
             id="mobile-menu-btn"
             type="button"
             aria-label="Open menu"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 md:hidden"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] md:hidden"
           >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M4 6h16M4 12h16M4 18h16" />
@@ -224,8 +183,8 @@ const benchmarks = [
       </div>
 
       <!-- Mobile Nav -->
-      <div id="mobile-menu" class="hidden border-t border-zinc-200 dark:border-zinc-800 px-4 py-3 md:hidden">
-        <div class="flex flex-col gap-3 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+      <div id="mobile-menu" class="hidden border-t border-[#e4e2dc] dark:border-[#1b1f27] px-4 py-3 md:hidden">
+        <div class="flex flex-col gap-3 text-sm font-medium text-[#52525b] dark:text-[#94a3b8]">
           <a href="/docs/getting-started/installation">Docs</a>
           <a href="#features">Features</a>
           <a href="#benchmarks">Benchmarks</a>
@@ -236,195 +195,302 @@ const benchmarks = [
     </header>
 
     <main>
-      <!-- Hero Section -->
-      <section class="mx-auto max-w-6xl px-4 pt-16 pb-14 sm:px-6 sm:pt-24 sm:pb-20">
-        <div class="mx-auto max-w-3xl text-center">
-          <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3.5 py-1 font-mono text-xs font-medium text-orange-600 dark:text-orange-400">
-            <span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
-            Apache 2.0 • Built in Rust • Single Binary
-          </div>
+      <!-- Asymmetric Split Hero + Interactive Switchboard Console -->
+      <section class="mx-auto max-w-6xl px-4 pt-12 pb-14 sm:px-6 sm:pt-20 sm:pb-16">
+        <div class="grid items-center gap-10 lg:grid-cols-12">
+          <!-- Left: Typographic Pitch & Install -->
+          <div class="lg:col-span-7">
+            <div class="mb-5 inline-flex items-center gap-2 rounded-md border border-[#e26d3b]/35 bg-[#e26d3b]/10 px-3 py-1 font-mono text-xs font-medium text-[#c84b1c] dark:text-[#f08858]">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#2dd4bf]"></span>
+              Apache 2.0 • Built in Rust • Single Binary
+            </div>
 
-          <h1 class="text-4xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-6xl">
-            The Sub-Millisecond <span class="text-orange-500">Rust</span> AI Gateway.
-          </h1>
+            <h1 class="text-4xl font-bold tracking-tight sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
+              The Sub-Millisecond <span class="text-[#c84b1c] dark:text-[#e26d3b]">Rust</span> AI Gateway.
+            </h1>
 
-          <p class="mt-6 text-base leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-lg">
-            Route, failover, and govern LLM traffic across OpenAI, Anthropic, and Gemini with zero GC pauses,
-            predictable P99 latency, and zero paywalled features.
-          </p>
+            <p class="mt-5 max-w-2xl text-base leading-relaxed text-[#52525b] dark:text-[#94a3b8] sm:text-lg">
+              Route, failover, and govern LLM traffic across OpenAI, Anthropic, and Gemini with zero GC pauses,
+              predictable P99 latency, and zero paywalled features.
+            </p>
 
-          <!-- Interactive Install Bar -->
-          <div class="mx-auto mt-8 max-w-xl overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 text-left shadow-sm">
-            <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-3 py-2">
-              <div class="flex gap-1" role="tablist" aria-label="Install method">
+            <!-- Interactive Install Bar -->
+            <div class="mt-7 max-w-xl overflow-hidden rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] shadow-sm">
+              <div class="flex items-center justify-between border-b border-[#e4e2dc] dark:border-[#1b1f27] px-3 py-2">
+                <div class="flex gap-1" role="tablist" aria-label="Install method">
+                  <button
+                    type="button"
+                    data-install-tab="cargo"
+                    data-cmd="cargo install ferroswitch"
+                    class="install-tab rounded-md bg-[#e26d3b]/15 px-2.5 py-1 font-mono text-xs font-medium text-[#c84b1c] dark:text-[#f08858]"
+                  >
+                    Cargo
+                  </button>
+                  <button
+                    type="button"
+                    data-install-tab="docker"
+                    data-cmd="docker run -p 8080:8080 ghcr.io/sarveshmishra/ferroswitch:latest"
+                    class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-[#64748b] hover:text-[#141416] dark:hover:text-white"
+                  >
+                    Docker
+                  </button>
+                  <button
+                    type="button"
+                    data-install-tab="curl"
+                    data-cmd="curl -fsSL https://ferroswitch.bexiko.com/install.sh | sh"
+                    class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-[#64748b] hover:text-[#141416] dark:hover:text-white"
+                  >
+                    Curl
+                  </button>
+                </div>
                 <button
                   type="button"
-                  data-install-tab="cargo"
-                  data-cmd="cargo install ferroswitch"
-                  class="install-tab rounded-md bg-orange-500/15 px-2.5 py-1 font-mono text-xs font-medium text-orange-600 dark:text-orange-400"
+                  data-copy-target="install-cmd"
+                  class="copy-btn inline-flex items-center gap-1.5 rounded-md border border-[#e4e2dc] dark:border-[#1b1f27] px-2.5 py-1 font-mono text-xs text-[#52525b] dark:text-[#cbd5e1] transition hover:border-[#e26d3b]/60"
                 >
-                  Cargo
-                </button>
-                <button
-                  type="button"
-                  data-install-tab="docker"
-                  data-cmd="docker run -p 8080:8080 ghcr.io/sarveshmishra/ferroswitch:latest"
-                  class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                >
-                  Docker
-                </button>
-                <button
-                  type="button"
-                  data-install-tab="curl"
-                  data-cmd="curl -fsSL https://ferroswitch.bexiko.com/install.sh | sh"
-                  class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                >
-                  Curl
+                  Copy
                 </button>
               </div>
-              <button
-                type="button"
-                data-copy-target="install-cmd"
-                class="copy-btn inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 font-mono text-xs text-zinc-600 dark:text-zinc-300 transition hover:border-orange-500/60"
-              >
-                Copy
-              </button>
+              <div class="flex items-center gap-2 px-4 py-3 font-mono text-xs sm:text-sm">
+                <span class="select-none text-[#e26d3b]">$</span>
+                <code id="install-cmd" class="overflow-x-auto whitespace-nowrap">
+                  cargo install ferroswitch
+                </code>
+              </div>
             </div>
-            <div class="flex items-center gap-2 px-4 py-3 font-mono text-xs sm:text-sm">
-              <span class="select-none text-orange-500">$</span>
-              <code id="install-cmd" class="overflow-x-auto whitespace-nowrap text-zinc-900 dark:text-zinc-100">
-                cargo install ferroswitch
-              </code>
+
+            <!-- CTAs -->
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <a
+                href="/docs/getting-started/installation"
+                class="inline-flex items-center gap-2 rounded-lg bg-[#c84b1c] dark:bg-[#e26d3b] px-5 py-2.5 text-sm font-semibold text-white dark:text-[#07080a] transition hover:opacity-90"
+              >
+                Get Started <span aria-hidden="true">→</span>
+              </a>
+              <a
+                href="https://github.com/SarveshMishra/ferroswitch"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-5 py-2.5 text-sm font-semibold transition hover:border-[#e26d3b]/60"
+              >
+                Star on GitHub
+              </a>
             </div>
           </div>
 
-          <!-- CTAs -->
-          <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <a
-              href="/docs/getting-started/installation"
-              class="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-orange-400"
-            >
-              Get Started <span aria-hidden="true">→</span>
-            </a>
-            <a
-              href="https://github.com/SarveshMishra/ferroswitch"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 transition hover:border-zinc-400 dark:hover:border-zinc-600"
-            >
-              Star on GitHub
-            </a>
+          <!-- Right: Interactive Switchboard Console -->
+          <div class="lg:col-span-5">
+            <div class="overflow-hidden rounded-2xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] shadow-2xl shadow-black/15">
+              <div class="flex items-center justify-between border-b border-[#e4e2dc] dark:border-[#1b1f27] px-4 py-2.5">
+                <div class="flex items-center gap-2 font-mono text-[11px] text-[#64748b]">
+                  <span class="h-2 w-2 rounded-full bg-[#2dd4bf]"></span>
+                  <span>SWITCHBOARD // LIVE SIMULATOR</span>
+                </div>
+                <span id="sim-badge" class="rounded bg-[#2dd4bf]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[#0f766e] dark:text-[#2dd4bf]">
+                  0.38ms overhead
+                </span>
+              </div>
+
+              <!-- Scenario Switcher Tabs -->
+              <div class="grid grid-cols-3 border-b border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1]/60 dark:bg-[#07080a]/60 font-mono text-[11px]">
+                <button
+                  type="button"
+                  data-sim="normal"
+                  class="sim-tab border-b-2 border-[#e26d3b] px-2 py-2 font-semibold text-[#c84b1c] dark:text-[#f08858]"
+                >
+                  OpenAI Direct
+                </button>
+                <button
+                  type="button"
+                  data-sim="failover"
+                  class="sim-tab border-b-2 border-transparent px-2 py-2 text-[#64748b] hover:text-[#141416] dark:hover:text-white"
+                >
+                  429 Key Failover
+                </button>
+                <button
+                  type="button"
+                  data-sim="anthropic"
+                  class="sim-tab border-b-2 border-transparent px-2 py-2 text-[#64748b] hover:text-[#141416] dark:hover:text-white"
+                >
+                  Anthropic SSE
+                </button>
+              </div>
+
+              <div class="space-y-3 p-4 font-mono text-xs">
+                <div class="rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1]/50 dark:bg-[#07080a] p-3">
+                  <div class="mb-1 text-[10px] uppercase tracking-wider text-[#64748b]">Ingress</div>
+                  <div id="sim-ingress" class="text-[#141416] dark:text-[#eef0f4]">
+                    POST /v1/chat/completions • model: "openai/gpt-4o-mini"
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1]/50 dark:bg-[#07080a] p-3">
+                  <div class="mb-1.5 flex items-center justify-between text-[10px] uppercase tracking-wider text-[#64748b]">
+                    <span>Switch Decision</span>
+                    <span class="text-[#2dd4bf]">ArcSwap + KeyPool</span>
+                  </div>
+                  <div id="sim-route" class="space-y-1.5">
+                    <div class="flex items-center justify-between text-[#0f766e] dark:text-[#2dd4bf]">
+                      <span>→ openai-primary (w:80)</span>
+                      <span>200 OK</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1]/50 dark:bg-[#07080a] p-3">
+                  <div class="mb-1.5 flex items-center justify-between text-[10px] uppercase tracking-wider text-[#64748b]">
+                    <span>SSE Stream Output</span>
+                    <span id="sim-stats" class="text-[#c84b1c] dark:text-[#f08858]">312 tok • 0.38ms</span>
+                  </div>
+                  <pre id="sim-sse" class="overflow-x-auto text-[11px] leading-relaxed text-[#52525b] dark:text-[#94a3b8]"><code>data: &#123;"choices":[&#123;"delta":&#123;"content":"Zero-copy"&#125;&#125;]&#125;
+data: [DONE]</code></pre>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Interactive Terminal / Routing Visual -->
-        <div class="mx-auto mt-14 max-w-5xl rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/90 p-4 sm:p-6 shadow-xl shadow-black/10">
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
-            <div class="flex items-center gap-2">
-              <span class="h-2.5 w-2.5 rounded-full bg-red-500/80"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-amber-500/80"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-emerald-500/80"></span>
-              <span class="ml-2 font-mono text-xs text-zinc-500">live-request-flow — /v1/chat/completions</span>
-            </div>
-            <span class="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
-              zero-copy SSE • 0.38ms gateway overhead
-            </span>
+        <!-- Hardware Spec Strip -->
+        <div class="mt-12 grid grid-cols-2 divide-y divide-[#e4e2dc] dark:divide-[#1b1f27] overflow-hidden rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div class="p-4">
+            <div class="font-mono text-[11px] uppercase tracking-wider text-[#64748b]">Streaming Path</div>
+            <div class="mt-1 font-mono text-sm font-semibold text-[#c84b1c] dark:text-[#f08858]">bytes::Bytes</div>
           </div>
-
-          <div class="grid gap-4 lg:grid-cols-3">
-            <!-- Step 1: Client Request -->
-            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4">
-              <div class="mb-2 flex items-center justify-between font-mono text-xs">
-                <span class="text-orange-500">1. INGRESS</span>
-                <span class="text-zinc-500">OpenAI Schema</span>
-              </div>
-              <pre class="overflow-x-auto font-mono text-xs leading-relaxed text-zinc-700 dark:text-zinc-300"><code>POST /v1/chat/completions
-Authorization: Bearer fs-vk-9a2...
-&#123;
-  "model": "openai/gpt-4o-mini",
-  "stream": true
-&#125;</code></pre>
-            </div>
-
-            <!-- Step 2: Key Pool & Failover -->
-            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4">
-              <div class="mb-2 flex items-center justify-between font-mono text-xs">
-                <span class="text-orange-500">2. KEY POOL &amp; FAILOVER</span>
-                <span class="text-zinc-500">ArcSwap</span>
-              </div>
-              <div class="space-y-2 font-mono text-xs">
-                <div class="flex items-center justify-between rounded border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-red-600 dark:text-red-400">
-                  <span>openai-key-1 (w:80)</span>
-                  <span>429 → cooldown 30s</span>
-                </div>
-                <div class="flex items-center justify-between rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-emerald-600 dark:text-emerald-400">
-                  <span>openai-key-2 (w:20)</span>
-                  <span>200 OK • streaming</span>
-                </div>
-                <div class="flex items-center justify-between rounded border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-zinc-500">
-                  <span>budget check (sqlite)</span>
-                  <span>ok • 18/60 rpm</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Step 3: SSE Output -->
-            <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4">
-              <div class="mb-2 flex items-center justify-between font-mono text-xs">
-                <span class="text-orange-500">3. ZERO-COPY SSE</span>
-                <span class="text-emerald-600 dark:text-emerald-400">bytes::Bytes</span>
-              </div>
-              <pre class="overflow-x-auto font-mono text-xs leading-relaxed text-zinc-700 dark:text-zinc-300"><code>data: &#123;"choices":[&#123;"delta":&#123;"content":"Zero"&#125;&#125;]&#125;
-data: &#123;"choices":[&#123;"delta":&#123;"content":"-copy"&#125;&#125;]&#125;
-data: [DONE]
-
-# 312 tokens • 0.38ms overhead</code></pre>
-            </div>
+          <div class="p-4">
+            <div class="font-mono text-[11px] uppercase tracking-wider text-[#64748b]">Config Reload</div>
+            <div class="mt-1 font-mono text-sm font-semibold">ArcSwap (lock-free)</div>
+          </div>
+          <div class="p-4">
+            <div class="font-mono text-[11px] uppercase tracking-wider text-[#64748b]">Governance Store</div>
+            <div class="mt-1 font-mono text-sm font-semibold">Embedded SQLite</div>
+          </div>
+          <div class="p-4">
+            <div class="font-mono text-[11px] uppercase tracking-wider text-[#64748b]">License</div>
+            <div class="mt-1 font-mono text-sm font-semibold text-[#0f766e] dark:text-[#2dd4bf]">Apache 2.0</div>
           </div>
         </div>
       </section>
 
-      <!-- Bento Feature Grid -->
-      <section id="features" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <!-- Asymmetric Bento Feature Grid -->
+      <section id="features" class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div class="mb-10 max-w-2xl">
-          <p class="font-mono text-xs font-semibold uppercase tracking-wider text-orange-500">Architecture</p>
-          <h2 class="mt-2 text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
-            Built for predictable tail latency, not runtime bloat.
+          <p class="font-mono text-xs font-semibold uppercase tracking-wider text-[#c84b1c] dark:text-[#e26d3b]">Architecture</p>
+          <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+            Engineered for predictable tail latency, not runtime bloat.
           </h2>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((item) => (
-            <div class="group rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 transition hover:border-orange-500/50">
-              <div class="mb-4 flex items-center justify-between">
-                <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-orange-500">
-                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d={item.icon} />
-                  </svg>
-                </div>
-                <span class="rounded border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {item.badge}
-                </span>
-              </div>
-              <h3 class="text-base font-semibold text-zinc-950 dark:text-white">{item.title}</h3>
-              <p class="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{item.description}</p>
+        <div class="grid gap-4 lg:grid-cols-6">
+          <!-- Card 1 (Wide): Zero-Copy SSE Streaming -->
+          <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] p-6 transition hover:border-[#e26d3b]/50 lg:col-span-4">
+            <div class="mb-4 flex items-center justify-between">
+              <span class="font-mono text-xs font-semibold text-[#c84b1c] dark:text-[#e26d3b]">01 // ZERO-COPY SSE</span>
+              <span class="rounded border border-[#e4e2dc] dark:border-[#1b1f27] px-2 py-0.5 font-mono text-[11px] text-[#64748b]">
+                bytes::Bytes
+              </span>
             </div>
-          ))}
+            <h3 class="text-lg font-semibold">Zero-Copy SSE Streaming</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[#52525b] dark:text-[#94a3b8]">
+              Stream upstream chunks directly to clients as raw byte frames with no full-body buffering or per-chunk JSON re-allocation on pass-through routes.
+            </p>
+            <div class="mt-5 flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <span class="rounded border border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1] dark:bg-[#07080a] px-2.5 py-1">Upstream Socket</span>
+              <span class="text-[#e26d3b]">→</span>
+              <span class="rounded border border-[#2dd4bf]/40 bg-[#2dd4bf]/10 px-2.5 py-1 text-[#0f766e] dark:text-[#2dd4bf]">bytes::Bytes Frame</span>
+              <span class="text-[#e26d3b]">→</span>
+              <span class="rounded border border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1] dark:bg-[#07080a] px-2.5 py-1">Client SSE</span>
+            </div>
+          </div>
+
+          <!-- Card 2 (Compact): 100% Open Source -->
+          <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] p-6 transition hover:border-[#e26d3b]/50 lg:col-span-2">
+            <div class="mb-4 flex items-center justify-between">
+              <span class="font-mono text-xs font-semibold text-[#0f766e] dark:text-[#2dd4bf]">02 // OPEN SOURCE</span>
+              <span class="rounded border border-[#e4e2dc] dark:border-[#1b1f27] px-2 py-0.5 font-mono text-[11px] text-[#64748b]">
+                Apache 2.0
+              </span>
+            </div>
+            <h3 class="text-lg font-semibold">Zero Paywalled Features</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[#52525b] dark:text-[#94a3b8]">
+              Every routing, virtual key, budget, and observability capability ships in one static Rust binary. No enterprise license traps.
+            </p>
+          </div>
+
+          <!-- Card 3 (Compact): Weighted Key Failover -->
+          <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] p-6 transition hover:border-[#e26d3b]/50 lg:col-span-2">
+            <div class="mb-4 flex items-center justify-between">
+              <span class="font-mono text-xs font-semibold text-[#c84b1c] dark:text-[#e26d3b]">03 // FAILOVER</span>
+              <span class="rounded border border-[#e4e2dc] dark:border-[#1b1f27] px-2 py-0.5 font-mono text-[11px] text-[#64748b]">
+                ArcSwap
+              </span>
+            </div>
+            <h3 class="text-lg font-semibold">Weighted Keys &amp; Circuit Breakers</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[#52525b] dark:text-[#94a3b8]">
+              Distribute load across weighted keys and trip automatic cooldowns on 429/5xx responses with lock-free hot config reads.
+            </p>
+          </div>
+
+          <!-- Card 4 (Wide): Unified Multi-Provider API -->
+          <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] p-6 transition hover:border-[#e26d3b]/50 lg:col-span-4">
+            <div class="mb-4 flex items-center justify-between">
+              <span class="font-mono text-xs font-semibold text-[#0f766e] dark:text-[#2dd4bf]">04 // UNIFIED API</span>
+              <span class="rounded border border-[#e4e2dc] dark:border-[#1b1f27] px-2 py-0.5 font-mono text-[11px] text-[#64748b]">
+                /v1/chat/completions
+              </span>
+            </div>
+            <h3 class="text-lg font-semibold">One OpenAI Schema Across Every Provider</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[#52525b] dark:text-[#94a3b8]">
+              Route to OpenAI, Anthropic, and Gemini behind one unified endpoint with automatic request translation and SSE event conversion.
+            </p>
+            <div class="mt-5 flex flex-wrap gap-2 font-mono text-[11px]">
+              <span class="rounded-md border border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1] dark:bg-[#07080a] px-2.5 py-1">openai/gpt-4o-mini</span>
+              <span class="rounded-md border border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1] dark:bg-[#07080a] px-2.5 py-1">anthropic/claude-3-5-sonnet</span>
+              <span class="rounded-md border border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1] dark:bg-[#07080a] px-2.5 py-1">gemini/gemini-2.5-flash</span>
+            </div>
+          </div>
+
+          <!-- Card 5 (Half): Virtual Keys -->
+          <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] p-6 transition hover:border-[#e26d3b]/50 lg:col-span-3">
+            <div class="mb-4 flex items-center justify-between">
+              <span class="font-mono text-xs font-semibold text-[#c84b1c] dark:text-[#e26d3b]">05 // GOVERNANCE</span>
+              <span class="rounded border border-[#e4e2dc] dark:border-[#1b1f27] px-2 py-0.5 font-mono text-[11px] text-[#64748b]">
+                Embedded SQLite
+              </span>
+            </div>
+            <h3 class="text-lg font-semibold">Virtual Keys &amp; Spend Budgets</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[#52525b] dark:text-[#94a3b8]">
+              Issue SHA-256 hashed <code class="font-mono text-xs">fs-vk-*</code> bearer tokens with RPM/TPM sliding windows, model allowlists, and token/USD caps—no external DB needed.
+            </p>
+          </div>
+
+          <!-- Card 6 (Half): Observability -->
+          <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] p-6 transition hover:border-[#e26d3b]/50 lg:col-span-3">
+            <div class="mb-4 flex items-center justify-between">
+              <span class="font-mono text-xs font-semibold text-[#0f766e] dark:text-[#2dd4bf]">06 // OBSERVABILITY</span>
+              <span class="rounded border border-[#e4e2dc] dark:border-[#1b1f27] px-2 py-0.5 font-mono text-[11px] text-[#64748b]">
+                /metrics + tracing
+              </span>
+            </div>
+            <h3 class="text-lg font-semibold">Prometheus &amp; OpenTelemetry Ready</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[#52525b] dark:text-[#94a3b8]">
+              Scrape <code class="font-mono text-xs">/metrics</code> for request counts, latency histograms, and token usage alongside structured JSON <code class="font-mono text-xs">tracing</code> logs.
+            </p>
+          </div>
         </div>
       </section>
 
       <!-- Quickstart Section -->
-      <section id="quickstart" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div class="mb-10 flex flex-wrap items-end justify-between gap-4">
+      <section id="quickstart" class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p class="font-mono text-xs font-semibold uppercase tracking-wider text-orange-500">Quickstart</p>
-            <h2 class="mt-2 text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
+            <p class="font-mono text-xs font-semibold uppercase tracking-wider text-[#c84b1c] dark:text-[#e26d3b]">Quickstart</p>
+            <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
               From zero to multi-provider routing in 60 seconds.
             </h2>
           </div>
           <a
             href="/docs/getting-started/quickstart"
-            class="font-mono text-xs font-medium text-orange-500 hover:text-orange-400"
+            class="font-mono text-xs font-medium text-[#c84b1c] dark:text-[#e26d3b] hover:underline"
           >
             Read full quickstart →
           </a>
@@ -432,74 +498,74 @@ data: [DONE]
 
         <div class="grid gap-6 lg:grid-cols-2">
           <!-- ferroswitch.toml -->
-          <div class="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
-            <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-4 py-2.5">
-              <span class="font-mono text-xs font-medium text-zinc-600 dark:text-zinc-400">ferroswitch.toml</span>
+          <div class="overflow-hidden rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13]">
+            <div class="flex items-center justify-between border-b border-[#e4e2dc] dark:border-[#1b1f27] px-4 py-2.5">
+              <span class="font-mono text-xs font-medium text-[#64748b]">ferroswitch.toml</span>
               <button
                 type="button"
                 data-copy-target="toml-code"
-                class="copy-btn rounded border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 font-mono text-xs text-zinc-600 dark:text-zinc-300 transition hover:border-orange-500/60"
+                class="copy-btn rounded border border-[#e4e2dc] dark:border-[#1b1f27] px-2.5 py-1 font-mono text-xs text-[#52525b] dark:text-[#cbd5e1] transition hover:border-[#e26d3b]/60"
               >
                 Copy
               </button>
             </div>
-            <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-200"><code id="toml-code">{tomlSnippet}</code></pre>
+            <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[#141416] dark:text-[#cbd5e1]"><code id="toml-code">{tomlSnippet}</code></pre>
           </div>
 
           <!-- curl request -->
-          <div class="flex flex-col justify-between overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+          <div class="flex flex-col justify-between overflow-hidden rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13]">
             <div>
-              <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-4 py-2.5">
-                <span class="font-mono text-xs font-medium text-zinc-600 dark:text-zinc-400">terminal — stream test</span>
+              <div class="flex items-center justify-between border-b border-[#e4e2dc] dark:border-[#1b1f27] px-4 py-2.5">
+                <span class="font-mono text-xs font-medium text-[#64748b]">terminal — stream test</span>
                 <button
                   type="button"
                   data-copy-target="curl-code"
-                  class="copy-btn rounded border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 font-mono text-xs text-zinc-600 dark:text-zinc-300 transition hover:border-orange-500/60"
+                  class="copy-btn rounded border border-[#e4e2dc] dark:border-[#1b1f27] px-2.5 py-1 font-mono text-xs text-[#52525b] dark:text-[#cbd5e1] transition hover:border-[#e26d3b]/60"
                 >
                   Copy
                 </button>
               </div>
-              <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-200"><code id="curl-code">{curlSnippet}</code></pre>
+              <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[#141416] dark:text-[#cbd5e1]"><code id="curl-code">{curlSnippet}</code></pre>
             </div>
 
-            <div class="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-4 font-mono text-xs text-zinc-600 dark:text-zinc-400">
-              <p class="text-zinc-900 dark:text-zinc-200 font-semibold mb-1"># Start the gateway</p>
+            <div class="border-t border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1]/70 dark:bg-[#07080a] p-4 font-mono text-xs text-[#64748b]">
+              <p class="mb-1 font-semibold text-[#141416] dark:text-[#eef0f4]"># Start the gateway</p>
               <p>FERROSWITCH_CONFIG=./ferroswitch.toml ferroswitch</p>
-              <p class="mt-2 text-emerald-600 dark:text-emerald-400">Listening on http://0.0.0.0:8080 • /health • /metrics</p>
+              <p class="mt-2 text-[#0f766e] dark:text-[#2dd4bf]">Listening on http://0.0.0.0:8080 • /health • /metrics</p>
             </div>
           </div>
         </div>
       </section>
 
       <!-- Performance Snapshot -->
-      <section id="benchmarks" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <section id="benchmarks" class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div class="mb-8 max-w-2xl">
-          <p class="font-mono text-xs font-semibold uppercase tracking-wider text-orange-500">Performance Snapshot</p>
-          <h2 class="mt-2 text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
+          <p class="font-mono text-xs font-semibold uppercase tracking-wider text-[#c84b1c] dark:text-[#e26d3b]">Performance Snapshot</p>
+          <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
             Single-binary footprint vs. managed-runtime gateways.
           </h2>
-          <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Reproducible harness benchmarks are being finalized; numbers for <code class="font-mono text-orange-500">ferroswitch</code> are marked as placeholders below.
+          <p class="mt-2 text-sm text-[#52525b] dark:text-[#94a3b8]">
+            Reproducible harness benchmarks are being finalized; numbers for <code class="font-mono text-[#c84b1c] dark:text-[#e26d3b]">ferroswitch</code> are marked as placeholders below.
           </p>
         </div>
 
-        <div class="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40">
+        <div class="overflow-x-auto rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13]">
           <table class="w-full text-left font-mono text-xs sm:text-sm">
-            <thead class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/80 text-zinc-600 dark:text-zinc-400">
+            <thead class="border-b border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1] dark:bg-[#07080a] text-[#64748b]">
               <tr>
                 <th class="px-4 py-3 font-medium">Metric</th>
-                <th class="px-4 py-3 font-semibold text-orange-500">ferroswitch (Rust)</th>
+                <th class="px-4 py-3 font-semibold text-[#c84b1c] dark:text-[#e26d3b]">ferroswitch (Rust)</th>
                 <th class="px-4 py-3 font-medium">Typical Node.js Gateway</th>
                 <th class="px-4 py-3 font-medium">Typical Python Gateway</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+            <tbody class="divide-y divide-[#e4e2dc] dark:divide-[#1b1f27]">
               {benchmarks.map((row) => (
                 <tr>
-                  <td class="px-4 py-3.5 font-medium text-zinc-900 dark:text-zinc-100">{row.metric}</td>
-                  <td class="px-4 py-3.5 font-semibold text-orange-600 dark:text-orange-400">{row.ferroswitch}</td>
-                  <td class="px-4 py-3.5 text-zinc-600 dark:text-zinc-400">{row.nodeGateway}</td>
-                  <td class="px-4 py-3.5 text-zinc-600 dark:text-zinc-400">{row.pythonGateway}</td>
+                  <td class="px-4 py-3.5 font-medium">{row.metric}</td>
+                  <td class="px-4 py-3.5 font-semibold text-[#c84b1c] dark:text-[#f08858]">{row.ferroswitch}</td>
+                  <td class="px-4 py-3.5 text-[#64748b]">{row.nodeGateway}</td>
+                  <td class="px-4 py-3.5 text-[#64748b]">{row.pythonGateway}</td>
                 </tr>
               ))}
             </tbody>
@@ -509,21 +575,21 @@ data: [DONE]
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-zinc-200 dark:border-zinc-800 py-10">
-      <div class="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 text-sm text-zinc-600 dark:text-zinc-400 sm:flex-row sm:items-center sm:px-6">
+    <footer class="border-t border-[#e4e2dc] dark:border-[#1b1f27] py-10">
+      <div class="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 text-sm text-[#64748b] sm:flex-row sm:items-center sm:px-6">
         <div>
-          <span class="font-mono font-semibold text-zinc-900 dark:text-zinc-100">ferroswitch</span>
+          <span class="font-mono font-semibold text-[#141416] dark:text-white">ferroswitch</span>
           <span class="mx-2">•</span>
           <span>Apache 2.0 Open Source License</span>
         </div>
         <div class="flex flex-wrap items-center gap-5 font-mono text-xs">
-          <a href="/docs/getting-started/installation" class="hover:text-zinc-950 dark:hover:text-zinc-100">Docs</a>
-          <a href="/docs/getting-started/quickstart" class="hover:text-zinc-950 dark:hover:text-zinc-100">Quickstart</a>
-          <a href="/docs/governance/virtual-keys" class="hover:text-zinc-950 dark:hover:text-zinc-100">Virtual Keys</a>
-          <a href="https://github.com/SarveshMishra/ferroswitch" target="_blank" rel="noopener noreferrer" class="hover:text-zinc-950 dark:hover:text-zinc-100">
+          <a href="/docs/getting-started/installation" class="hover:text-[#141416] dark:hover:text-white">Docs</a>
+          <a href="/docs/getting-started/quickstart" class="hover:text-[#141416] dark:hover:text-white">Quickstart</a>
+          <a href="/docs/governance/virtual-keys" class="hover:text-[#141416] dark:hover:text-white">Virtual Keys</a>
+          <a href="https://github.com/SarveshMishra/ferroswitch" target="_blank" rel="noopener noreferrer" class="hover:text-[#141416] dark:hover:text-white">
             GitHub
           </a>
-          <a href="https://crates.io/crates/ferroswitch" target="_blank" rel="noopener noreferrer" class="hover:text-zinc-950 dark:hover:text-zinc-100">
+          <a href="https://crates.io/crates/ferroswitch" target="_blank" rel="noopener noreferrer" class="hover:text-[#141416] dark:hover:text-white">
             crates.io
           </a>
         </div>
@@ -554,11 +620,68 @@ data: [DONE]
             installCmdEl.textContent = cmd;
           }
           installTabs.forEach((t) => {
-            t.classList.remove('bg-orange-500/15', 'text-orange-600', 'dark:text-orange-400');
-            t.classList.add('text-zinc-500', 'dark:text-zinc-400');
+            t.classList.remove('bg-[#e26d3b]/15', 'text-[#c84b1c]', 'dark:text-[#f08858]');
+            t.classList.add('text-[#64748b]');
           });
-          tab.classList.add('bg-orange-500/15', 'text-orange-600', 'dark:text-orange-400');
-          tab.classList.remove('text-zinc-500', 'dark:text-zinc-400');
+          tab.classList.add('bg-[#e26d3b]/15', 'text-[#c84b1c]', 'dark:text-[#f08858]');
+          tab.classList.remove('text-[#64748b]');
+        });
+      });
+
+      // Interactive switchboard simulator
+      const scenarios = {
+        normal: {
+          badge: '0.38ms overhead',
+          ingress: 'POST /v1/chat/completions • model: "openai/gpt-4o-mini"',
+          route:
+            '<div class="flex items-center justify-between text-[#0f766e] dark:text-[#2dd4bf]"><span>→ openai-primary (w:80)</span><span>200 OK</span></div>',
+          stats: '312 tok • 0.38ms',
+          sse: 'data: {"choices":[{"delta":{"content":"Zero-copy"}}]}\ndata: [DONE]',
+        },
+        failover: {
+          badge: 'failover • 1.1ms',
+          ingress: 'POST /v1/chat/completions • model: "openai/gpt-4o-mini"',
+          route:
+            '<div class="flex items-center justify-between text-[#c84b1c] dark:text-[#f08858]"><span>× openai-primary (w:80)</span><span>429 → cooldown 30s</span></div>' +
+            '<div class="flex items-center justify-between text-[#0f766e] dark:text-[#2dd4bf]"><span>→ openai-backup (w:20)</span><span>200 OK (retried)</span></div>',
+          stats: '284 tok • 1.12ms',
+          sse: 'data: {"choices":[{"delta":{"content":"Recovered"}}]}\ndata: [DONE]',
+        },
+        anthropic: {
+          badge: 'SSE translate',
+          ingress: 'POST /v1/chat/completions • model: "anthropic/claude-3-5-sonnet"',
+          route:
+            '<div class="flex items-center justify-between text-[#0f766e] dark:text-[#2dd4bf]"><span>→ anthropic-primary (/v1/messages)</span><span>200 OK</span></div>',
+          stats: '418 tok • 0.51ms',
+          sse: 'data: {"choices":[{"delta":{"content":"Translated"}}]}\ndata: [DONE]',
+        },
+      };
+
+      const simTabs = document.querySelectorAll('.sim-tab');
+      simTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const key = tab.getAttribute('data-sim');
+          const data = key ? scenarios[key] : null;
+          if (!data) return;
+
+          const badgeEl = document.getElementById('sim-badge');
+          const ingressEl = document.getElementById('sim-ingress');
+          const routeEl = document.getElementById('sim-route');
+          const statsEl = document.getElementById('sim-stats');
+          const sseEl = document.getElementById('sim-sse');
+
+          if (badgeEl) badgeEl.textContent = data.badge;
+          if (ingressEl) ingressEl.textContent = data.ingress;
+          if (routeEl) routeEl.innerHTML = data.route;
+          if (statsEl) statsEl.textContent = data.stats;
+          if (sseEl) sseEl.textContent = data.sse;
+
+          simTabs.forEach((t) => {
+            t.classList.remove('border-[#e26d3b]', 'font-semibold', 'text-[#c84b1c]', 'dark:text-[#f08858]');
+            t.classList.add('border-transparent', 'text-[#64748b]');
+          });
+          tab.classList.add('border-[#e26d3b]', 'font-semibold', 'text-[#c84b1c]', 'dark:text-[#f08858]');
+          tab.classList.remove('border-transparent', 'text-[#64748b]');
         });
       });
 

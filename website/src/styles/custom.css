@@ -6,27 +6,30 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Starlight dark/light theme alignment */
+/* Starlight dark/light theme alignment — Obsidian + Ferric Copper + Signal Teal */
 :root {
   --sl-font: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --sl-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --sl-color-accent-low: #431407;
-  --sl-color-accent: #f97316;
-  --sl-color-accent-high: #fed7aa;
+  --sl-color-accent-low: #3b190c;
+  --sl-color-accent: #e26d3b;
+  --sl-color-accent-high: #fbd3be;
 }
 
 :root[data-theme="dark"] {
-  --sl-color-bg: #09090b;
-  --sl-color-bg-nav: #09090b;
-  --sl-color-bg-sidebar: #09090b;
-  --sl-color-hairline-light: #27272a;
-  --sl-color-hairline: #27272a;
+  --sl-color-bg: #07080a;
+  --sl-color-bg-nav: #07080a;
+  --sl-color-bg-sidebar: #0a0c10;
+  --sl-color-hairline-light: #1b1f27;
+  --sl-color-hairline: #1b1f27;
 }
 
 :root[data-theme="light"] {
-  --sl-color-accent-low: #ffedd5;
-  --sl-color-accent: #ea580c;
-  --sl-color-accent-high: #7c2d12;
+  --sl-color-bg: #f6f5f1;
+  --sl-color-bg-nav: #f6f5f1;
+  --sl-color-bg-sidebar: #efede7;
+  --sl-color-accent-low: #fde4d8;
+  --sl-color-accent: #c84b1c;
+  --sl-color-accent-high: #682108;
 }
 
 html {
