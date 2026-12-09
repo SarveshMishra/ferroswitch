@@ -56,6 +56,34 @@ pub enum GatewayError {
     /// Unexpected internal gateway error.
     #[error("internal error: {0}")]
     Internal(String),
+
+    /// Missing, malformed, disabled, expired, or unknown authentication credentials.
+    #[error("unauthorized: {0}")]
+    Unauthorized(String),
+
+    /// Authenticated key is not permitted to access the requested resource or model.
+    #[error("forbidden: {0}")]
+    Forbidden(String),
+
+    /// Virtual key exceeded its RPM or TPM rate limit.
+    #[error("rate limit exceeded: {0}")]
+    RateLimited(String),
+
+    /// Virtual key exceeded its token or spend budget.
+    #[error("budget exceeded: {0}")]
+    BudgetExceeded(String),
+
+    /// Requested resource was not found.
+    #[error("not found: {0}")]
+    NotFound(String),
+
+    /// SQLite persistence or migration error.
+    #[error("database error: {0}")]
+    Database(#[from] sqlx::Error),
+
+    /// SQLite migration error.
+    #[error("database migration error: {0}")]
+    Migration(#[from] sqlx::migrate::MigrateError),
 }
 
 impl IntoResponse for GatewayError {
@@ -68,7 +96,9 @@ impl IntoResponse for GatewayError {
             GatewayError::Io(_)
             | GatewayError::Internal(_)
             | GatewayError::Config(_)
-            | GatewayError::TomlParse(_) => (
+            | GatewayError::TomlParse(_)
+            | GatewayError::Database(_)
+            | GatewayError::Migration(_) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal_error",
                 self.to_string(),
@@ -76,6 +106,31 @@ impl IntoResponse for GatewayError {
             GatewayError::InvalidAddress { .. } | GatewayError::BadRequest(_) => {
                 (StatusCode::BAD_REQUEST, "invalid_request_error", self.to_string())
             }
+            GatewayError::Unauthorized(_) => (
+                StatusCode::UNAUTHORIZED,
+                "authentication_error",
+                self.to_string(),
+            ),
+            GatewayError::Forbidden(_) => (
+                StatusCode::FORBIDDEN,
+                "permission_error",
+                self.to_string(),
+            ),
+            GatewayError::RateLimited(_) => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "rate_limit_exceeded",
+                self.to_string(),
+            ),
+            GatewayError::BudgetExceeded(_) => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "insufficient_quota",
+                self.to_string(),
+            ),
+            GatewayError::NotFound(_) => (
+                StatusCode::NOT_FOUND,
+                "not_found_error",
+                self.to_string(),
+            ),
             GatewayError::NotImplemented(_) => (
                 StatusCode::NOT_IMPLEMENTED,
                 "not_implemented",

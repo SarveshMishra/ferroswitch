@@ -14,6 +14,7 @@ const DEFAULT_KEY_WEIGHT: u32 = 1;
 const DEFAULT_MAX_RETRIES: usize = 2;
 const DEFAULT_KEY_COOLDOWN_SECS: u64 = 30;
 const DEFAULT_RETRY_BACKOFF_MS: u64 = 50;
+const DEFAULT_DATABASE_URL: &str = "sqlite::memory:";
 
 /// Top-level gateway configuration loaded from TOML and environment variables.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -21,7 +22,32 @@ const DEFAULT_RETRY_BACKOFF_MS: u64 = 50;
 pub struct GatewayConfig {
     pub server: ServerConfig,
     pub routing: RoutingConfig,
+    pub storage: StorageConfig,
+    pub auth: AuthConfig,
     pub providers: BTreeMap<String, ProviderConfig>,
+}
+
+/// SQLite persistence configuration.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct StorageConfig {
+    pub database_url: String,
+}
+
+impl Default for StorageConfig {
+    fn default() -> Self {
+        Self {
+            database_url: DEFAULT_DATABASE_URL.to_string(),
+        }
+    }
+}
+
+/// Virtual API key authentication and admin access configuration.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct AuthConfig {
+    pub require_virtual_key: bool,
+    pub admin_token: Option<String>,
 }
 
 /// Key selection, retry, and failover configuration.
@@ -178,6 +204,15 @@ impl GatewayConfig {
 
     fn expand_with(&mut self, lookup: &impl Fn(&str) -> Option<String>) -> Result<(), GatewayError> {
         self.server.addr = expand_env_vars_with(&self.server.addr, lookup)?;
+        self.storage.database_url = expand_env_vars_with(&self.storage.database_url, lookup)?;
+        if let Some(database_url) = lookup("FERROSWITCH_DATABASE_URL") {
+            if !database_url.trim().is_empty() {
+                self.storage.database_url = database_url;
+            }
+        }
+        if let Some(admin_token) = &self.auth.admin_token {
+            self.auth.admin_token = Some(expand_env_vars_with(admin_token, lookup)?);
+        }
 
         for provider in self.providers.values_mut() {
             if let Some(base_url) = &provider.base_url {

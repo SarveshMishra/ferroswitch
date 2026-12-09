@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use axum::{
     body::Body,
-    extract::State,
-    http::{header, HeaderName, HeaderValue, StatusCode},
+    extract::{Path, State},
+    http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
@@ -15,6 +15,7 @@ use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
 use crate::{
+    auth::{authorize_admin, authorize_virtual_key, estimate_spend_usd, RateLimiter},
     config::{ConfigStore, GatewayConfig, ProviderKind},
     error::GatewayError,
     providers::{
@@ -25,6 +26,7 @@ use crate::{
         ProviderCandidate,
     },
     schema::ChatCompletionRequest,
+    store::{CreateVirtualKeyRequest, UpdateVirtualKeyRequest, VirtualKeyStore},
 };
 
 /// Shared application state passed to Axum request handlers.
@@ -34,16 +36,25 @@ pub struct AppState {
     pub openai: OpenAiProvider,
     pub anthropic: AnthropicProvider,
     pub key_pool: KeyPool,
+    pub store: VirtualKeyStore,
+    pub rate_limiter: RateLimiter,
 }
 
 impl AppState {
     /// Creates a new [`AppState`] with shared provider connection pools.
     pub fn new(config: ConfigStore) -> Self {
+        Self::with_store(config, VirtualKeyStore::in_memory_lazy())
+    }
+
+    /// Creates a new [`AppState`] with an explicit [`VirtualKeyStore`].
+    pub fn with_store(config: ConfigStore, store: VirtualKeyStore) -> Self {
         Self {
             config,
             openai: OpenAiProvider::new(),
             anthropic: AnthropicProvider::new(),
             key_pool: KeyPool::new(),
+            store,
+            rate_limiter: RateLimiter::new(),
         }
     }
 }
@@ -65,6 +76,13 @@ pub fn build_router_with_state(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health_handler))
         .route("/v1/chat/completions", post(chat_completions_handler))
+        .route("/admin/keys", post(create_key_handler).get(list_keys_handler))
+        .route(
+            "/admin/keys/:id",
+            get(get_key_handler)
+                .patch(update_key_handler)
+                .delete(delete_key_handler),
+        )
         .with_state(state)
         .layer(TraceLayer::new_for_http())
 }
@@ -82,12 +100,88 @@ async fn health_handler() -> (StatusCode, Json<HealthResponse>) {
     )
 }
 
+async fn create_key_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<CreateVirtualKeyRequest>,
+) -> Result<Response, GatewayError> {
+    let snapshot = state.config.snapshot();
+    authorize_admin(&headers, snapshot.auth.admin_token.as_deref())?;
+    let created = state.store.create_key(req).await?;
+    Ok((StatusCode::CREATED, Json(created)).into_response())
+}
+
+async fn list_keys_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Response, GatewayError> {
+    let snapshot = state.config.snapshot();
+    authorize_admin(&headers, snapshot.auth.admin_token.as_deref())?;
+    let keys = state.store.list_keys().await?;
+    Ok((StatusCode::OK, Json(keys)).into_response())
+}
+
+async fn get_key_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Response, GatewayError> {
+    let snapshot = state.config.snapshot();
+    authorize_admin(&headers, snapshot.auth.admin_token.as_deref())?;
+    let key = state
+        .store
+        .get_key_by_id(&id)
+        .await?
+        .ok_or_else(|| GatewayError::NotFound(format!("virtual key '{id}' not found")))?;
+    Ok((StatusCode::OK, Json(key)).into_response())
+}
+
+async fn update_key_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(req): Json<UpdateVirtualKeyRequest>,
+) -> Result<Response, GatewayError> {
+    let snapshot = state.config.snapshot();
+    authorize_admin(&headers, snapshot.auth.admin_token.as_deref())?;
+    let key = state
+        .store
+        .update_key(&id, req)
+        .await?
+        .ok_or_else(|| GatewayError::NotFound(format!("virtual key '{id}' not found")))?;
+    Ok((StatusCode::OK, Json(key)).into_response())
+}
+
+async fn delete_key_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<StatusCode, GatewayError> {
+    let snapshot = state.config.snapshot();
+    authorize_admin(&headers, snapshot.auth.admin_token.as_deref())?;
+    if !state.store.delete_key(&id).await? {
+        return Err(GatewayError::NotFound(format!(
+            "virtual key '{id}' not found"
+        )));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn chat_completions_handler(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(mut request): Json<ChatCompletionRequest>,
 ) -> Result<Response, GatewayError> {
     let snapshot = state.config.snapshot();
     let requested_model = request.model.clone();
+    let virtual_key = authorize_virtual_key(
+        &headers,
+        snapshot.auth.require_virtual_key,
+        &requested_model,
+        &state.store,
+        &state.rate_limiter,
+    )
+    .await?;
     let candidates = resolve_targets(&snapshot, &requested_model)?;
 
     let max_attempts = snapshot.routing.max_retries.saturating_add(1);
@@ -119,7 +213,25 @@ async fn chat_completions_handler(
             let api_key = &provider_cfg.keys[key_idx].value;
 
             match dispatch_provider_request(&state, candidate, api_key, &request).await {
-                Ok(response) => return Ok(response),
+                Ok((response, total_tokens)) => {
+                    if let (Some(vk), Some(tokens)) = (&virtual_key, total_tokens) {
+                        state
+                            .rate_limiter
+                            .record_tokens(&vk.id, tokens, Instant::now());
+                        if let Err(err) = state
+                            .store
+                            .record_usage(&vk.id, tokens as i64, estimate_spend_usd(tokens))
+                            .await
+                        {
+                            tracing::warn!(
+                                key_id = %vk.id,
+                                error = %err,
+                                "failed to persist virtual key token usage"
+                            );
+                        }
+                    }
+                    return Ok(response);
+                }
                 Err(err) => {
                     if !is_retryable_error(&err) {
                         return Err(err);
@@ -158,7 +270,7 @@ async fn dispatch_provider_request(
     candidate: &ProviderCandidate,
     api_key: &str,
     request: &ChatCompletionRequest,
-) -> Result<Response, GatewayError> {
+) -> Result<(Response, Option<u64>), GatewayError> {
     if request.stream == Some(true) {
         return match candidate.provider_kind {
             ProviderKind::OpenAi | ProviderKind::Custom => {
@@ -166,14 +278,14 @@ async fn dispatch_provider_request(
                     .openai
                     .chat_completions_stream(Some(&candidate.base_url), api_key, request)
                     .await?;
-                Ok(sse_response(stream))
+                Ok((sse_response(stream), None))
             }
             ProviderKind::Anthropic => {
                 let stream = state
                     .anthropic
                     .chat_completions_stream(&candidate.base_url, api_key, request)
                     .await?;
-                Ok(sse_response(stream))
+                Ok((sse_response(stream), None))
             }
         };
     }
@@ -193,7 +305,8 @@ async fn dispatch_provider_request(
         }
     };
 
-    Ok(Json(response).into_response())
+    let total_tokens = response.usage.as_ref().map(|u| u.total_tokens as u64);
+    Ok((Json(response).into_response(), total_tokens))
 }
 
 fn sse_response<S>(stream: S) -> Response
@@ -217,11 +330,14 @@ where
 
 /// Binds to `addr` and serves HTTP traffic until a shutdown signal is received.
 pub async fn run_server(addr: SocketAddr, config: ConfigStore) -> Result<(), GatewayError> {
+    let snapshot = config.snapshot();
+    let vk_store = VirtualKeyStore::connect(&snapshot.storage.database_url).await?;
+
     let listener = TcpListener::bind(addr).await?;
     let local_addr = listener.local_addr()?;
     tracing::info!(%local_addr, "ferroswitch listening");
 
-    let app = build_router_with_state(AppState::new(config));
+    let app = build_router_with_state(AppState::with_store(config, vk_store));
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
