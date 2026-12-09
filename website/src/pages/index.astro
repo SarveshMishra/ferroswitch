@@ -195,11 +195,11 @@ const benchmarks = [
     </header>
 
     <main>
-      <!-- Clean Centered Hero + Aligned Floating Switchboard Stage -->
+      <!-- Full-Width Explee-Style Switchboard Hero -->
       <section class="relative overflow-hidden border-b border-[#e4e2dc] dark:border-[#1b1f27]">
-        <div class="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-20">
-          <!-- Top Centered Copy & Install -->
-          <div class="mx-auto max-w-2xl text-center">
+        <div class="mx-auto max-w-[1440px] px-4 pt-12 pb-16 sm:px-6 sm:pt-16 sm:pb-20">
+          <!-- Top Centered Title -->
+          <div class="relative z-10 mx-auto max-w-2xl text-center">
             <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-[#e26d3b]/35 bg-[#e26d3b]/10 px-3.5 py-1 font-mono text-xs font-medium text-[#c84b1c] dark:text-[#f08858]">
               <span class="h-1.5 w-1.5 rounded-full bg-[#2dd4bf]"></span>
               Apache 2.0 • Built in Rust • Single Binary
@@ -209,110 +209,47 @@ const benchmarks = [
               The Sub-Millisecond <span class="text-[#c84b1c] dark:text-[#e26d3b]">Rust</span> AI Gateway.
             </h1>
 
-            <p class="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#52525b] dark:text-[#94a3b8] sm:text-lg">
+            <p class="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[#52525b] dark:text-[#94a3b8] sm:text-lg">
               One OpenAI-compatible ingress into <strong class="font-medium text-[#141416] dark:text-white">ferroswitch</strong>, routed and failed over across every model provider with zero GC pauses.
             </p>
-
-            <!-- Interactive Install Bar -->
-            <div class="mx-auto mt-7 max-w-xl overflow-hidden rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] text-left shadow-lg shadow-black/10">
-              <div class="flex items-center justify-between border-b border-[#e4e2dc] dark:border-[#1b1f27] px-3 py-2">
-                <div class="flex gap-1" role="tablist" aria-label="Install method">
-                  <button
-                    type="button"
-                    data-install-tab="cargo"
-                    data-cmd="cargo install ferroswitch"
-                    class="install-tab rounded-md bg-[#e26d3b]/15 px-2.5 py-1 font-mono text-xs font-medium text-[#c84b1c] dark:text-[#f08858]"
-                  >
-                    Cargo
-                  </button>
-                  <button
-                    type="button"
-                    data-install-tab="docker"
-                    data-cmd="docker run -p 8080:8080 ghcr.io/sarveshmishra/ferroswitch:latest"
-                    class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-[#64748b] hover:text-[#141416] dark:hover:text-white"
-                  >
-                    Docker
-                  </button>
-                  <button
-                    type="button"
-                    data-install-tab="curl"
-                    data-cmd="curl -fsSL https://ferroswitch.bexiko.com/install.sh | sh"
-                    class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-[#64748b] hover:text-[#141416] dark:hover:text-white"
-                  >
-                    Curl
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  data-copy-target="install-cmd"
-                  class="copy-btn inline-flex items-center gap-1.5 rounded-md border border-[#e4e2dc] dark:border-[#1b1f27] px-2.5 py-1 font-mono text-xs text-[#52525b] dark:text-[#cbd5e1] transition hover:border-[#e26d3b]/60"
-                >
-                  Copy
-                </button>
-              </div>
-              <div class="flex items-center gap-2 px-4 py-3 font-mono text-xs sm:text-sm">
-                <span class="select-none text-[#e26d3b]">$</span>
-                <code id="install-cmd" class="overflow-x-auto whitespace-nowrap">
-                  cargo install ferroswitch
-                </code>
-              </div>
-            </div>
-
-            <!-- CTAs -->
-            <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <a
-                href="/docs/getting-started/installation"
-                class="inline-flex items-center gap-2 rounded-lg bg-[#c84b1c] dark:bg-[#e26d3b] px-5 py-2.5 text-sm font-semibold text-white dark:text-[#07080a] transition hover:opacity-90"
-              >
-                Get Started <span aria-hidden="true">→</span>
-              </a>
-              <a
-                href="https://github.com/SarveshMishra/ferroswitch"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-2 rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-5 py-2.5 text-sm font-semibold transition hover:border-[#e26d3b]/60"
-              >
-                Star on GitHub
-              </a>
-            </div>
           </div>
 
-          <!-- Aligned Floating Switchboard Flow Stage (Desktop) -->
-          <div class="relative mx-auto mt-14 hidden h-[360px] max-w-5xl lg:block">
-            <!-- Precision SVG Strings aligned 1:1 with Left Pills, Center Logo Hub, and Right Provider Nodes -->
+          <!-- Full-Width Converging/Fanning Flow Stage with Center Hub + Install Bar (Desktop) -->
+          <div class="relative mx-auto mt-8 hidden h-[390px] w-full lg:block">
+            <!-- Precision Full-Width SVG Strings (userSpaceOnUse gradients so horizontal center strings render!) -->
             <svg
               class="pointer-events-none absolute inset-0 h-full w-full"
-              viewBox="0 0 1024 360"
+              viewBox="0 0 1440 390"
               preserveAspectRatio="none"
               fill="none"
               aria-hidden="true"
             >
               <defs>
-                <linearGradient id="inGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <linearGradient id="inGrad" gradientUnits="userSpaceOnUse" x1="180" y1="0" x2="470" y2="0">
                   <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.25" />
-                  <stop offset="100%" stop-color="#e26d3b" stop-opacity="0.7" />
+                  <stop offset="100%" stop-color="#e26d3b" stop-opacity="0.75" />
                 </linearGradient>
-                <linearGradient id="outGradTeal" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#e26d3b" stop-opacity="0.7" />
-                  <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.75" />
+                <linearGradient id="outGradTeal" gradientUnits="userSpaceOnUse" x1="970" y1="0" x2="1220" y2="0">
+                  <stop offset="0%" stop-color="#e26d3b" stop-opacity="0.75" />
+                  <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.8" />
                 </linearGradient>
-                <linearGradient id="outGradCopper" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#e26d3b" stop-opacity="0.7" />
-                  <stop offset="100%" stop-color="#e26d3b" stop-opacity="0.35" />
+                <linearGradient id="outGradCopper" gradientUnits="userSpaceOnUse" x1="970" y1="0" x2="1220" y2="0">
+                  <stop offset="0%" stop-color="#e26d3b" stop-opacity="0.75" />
+                  <stop offset="100%" stop-color="#e26d3b" stop-opacity="0.4" />
                 </linearGradient>
               </defs>
 
-              <!-- 3 Left Ingress Strings -> Center Logo (428..596, y=180) -->
-              <path id="in-1" d="M 215 72 C 325 72, 355 170, 428 170" stroke="url(#inGrad)" stroke-width="1.5" />
-              <path id="in-2" d="M 185 180 L 428 180" stroke="url(#inGrad)" stroke-width="1.5" />
-              <path id="in-3" d="M 175 288 C 325 288, 355 190, 428 190" stroke="url(#inGrad)" stroke-width="1.5" />
+              <!-- 3 Left Ingress Strings -> Center Hub (x=470) -->
+              <path id="in-1" d="M 190 78 C 320 78, 360 180, 470 180" stroke="url(#inGrad)" stroke-width="1.5" />
+              <path id="in-2" d="M 160 195 L 470 195" stroke="url(#inGrad)" stroke-width="1.75" />
+              <path id="in-3" d="M 155 312 C 320 312, 360 210, 470 210" stroke="url(#inGrad)" stroke-width="1.5" />
 
-              <!-- 5 Right Egress Strings from Center Logo (596, y=180) -> Right Provider Cards (804) -->
-              <path id="out-1" d="M 596 164 C 675 156, 705 42, 804 42" stroke="url(#outGradTeal)" stroke-width="1.5" />
-              <path id="out-2" d="M 596 172 C 675 168, 705 111, 804 111" stroke="url(#outGradCopper)" stroke-width="1.5" />
-              <path id="out-3" d="M 596 180 L 804 180" stroke="url(#outGradTeal)" stroke-width="1.5" />
-              <path id="out-4" d="M 596 188 C 675 192, 705 249, 804 249" stroke="url(#outGradCopper)" stroke-width="1.5" />
-              <path id="out-5" d="M 596 196 C 675 204, 705 318, 804 318" stroke="url(#outGradTeal)" stroke-width="1.5" />
+              <!-- 5 Right Egress Strings from Center Hub (x=970) -> Right Provider Nodes (x=1220) -->
+              <path id="out-1" d="M 970 175 C 1075 165, 1105 46, 1220 46" stroke="url(#outGradTeal)" stroke-width="1.5" />
+              <path id="out-2" d="M 970 185 C 1075 180, 1105 120, 1220 120" stroke="url(#outGradCopper)" stroke-width="1.5" />
+              <path id="out-3" d="M 970 195 L 1220 195" stroke="url(#outGradTeal)" stroke-width="1.75" />
+              <path id="out-4" d="M 970 205 C 1075 210, 1105 270, 1220 270" stroke="url(#outGradCopper)" stroke-width="1.5" />
+              <path id="out-5" d="M 970 215 C 1075 225, 1105 344, 1220 344" stroke="url(#outGradTeal)" stroke-width="1.5" />
 
               <!-- Animated Request Pulses (Left -> Center) -->
               <circle r="3.5" fill="#e26d3b">
@@ -359,16 +296,16 @@ const benchmarks = [
               </circle>
             </svg>
 
-            <!-- Left Floating Request Nodes (Aligned to y=72 (20%), y=180 (50%), y=288 (80%)) -->
+            <!-- Left Floating Request Nodes (Aligned to y=78 (20%), y=195 (50%), y=312 (80%)) -->
             <div class="animate-float-slow absolute left-0 top-[20%] -translate-y-1/2">
-              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3.5 py-2 font-mono text-xs shadow-md">
+              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 font-mono text-xs shadow-md backdrop-blur">
                 <span class="rounded bg-[#e26d3b]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#c84b1c] dark:text-[#f08858]">POST</span>
                 <span class="text-[#52525b] dark:text-[#cbd5e1]">/v1/chat/completions</span>
               </div>
             </div>
 
             <div class="animate-float-delay absolute left-0 top-1/2 -translate-y-1/2">
-              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3.5 py-2 font-mono text-xs shadow-md">
+              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 font-mono text-xs shadow-md backdrop-blur">
                 <span class="h-2 w-2 rounded-full bg-[#2dd4bf]"></span>
                 <span class="text-[#64748b]">Bearer</span>
                 <span class="font-semibold text-[#0f766e] dark:text-[#2dd4bf]">fs-vk-*</span>
@@ -376,161 +313,247 @@ const benchmarks = [
             </div>
 
             <div class="animate-float-slow absolute left-0 top-[80%] -translate-y-1/2">
-              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3.5 py-2 font-mono text-xs shadow-md">
+              <div class="flex items-center gap-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 font-mono text-xs shadow-md backdrop-blur">
                 <span class="text-[#64748b]">stream:</span>
                 <span class="font-semibold text-[#141416] dark:text-white">true</span>
                 <span class="rounded bg-[#2dd4bf]/10 px-1.5 py-0.5 text-[10px] text-[#0f766e] dark:text-[#2dd4bf]">SSE</span>
               </div>
             </div>
 
-            <!-- Center Floating Ferroswitch Logo Hub -->
-            <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-              <div class="animate-float-slow flex flex-col items-center gap-2 rounded-2xl border border-[#e26d3b]/50 bg-white dark:bg-[#0d0f13] px-6 py-4 shadow-2xl shadow-[#e26d3b]/15 ring-4 ring-[#e26d3b]/10">
-                <svg class="h-10 w-10" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                  <rect width="32" height="32" rx="7" class="fill-[#141416] stroke-[#2b313c]" stroke-width="1.5" />
-                  <path d="M7 11h8l4 10h6" stroke="#e26d3b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M7 21h6l2-5" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-                  <circle cx="25" cy="21" r="2" fill="#e26d3b" />
-                  <circle cx="25" cy="11" r="2" fill="#2dd4bf" />
-                </svg>
-                <div class="text-center">
-                  <div class="font-mono text-sm font-bold tracking-tight">ferroswitch</div>
-                  <div class="font-mono text-[10px] text-[#0f766e] dark:text-[#2dd4bf]">0.38ms router</div>
+            <!-- Center Hub: Ferroswitch Logo + Install Bar + CTAs -->
+            <div class="absolute left-1/2 top-1/2 z-10 w-[500px] -translate-x-1/2 -translate-y-1/2">
+              <div class="rounded-2xl border border-[#e26d3b]/40 bg-white/95 dark:bg-[#0d0f13]/95 p-5 shadow-2xl shadow-[#e26d3b]/10 backdrop-blur-md ring-4 ring-[#e26d3b]/5">
+                <!-- Hub Header with Logo -->
+                <div class="mb-4 flex items-center justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <svg class="h-8 w-8" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                      <rect width="32" height="32" rx="7" class="fill-[#141416] stroke-[#2b313c]" stroke-width="1.5" />
+                      <path d="M7 11h8l4 10h6" stroke="#e26d3b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M7 21h6l2-5" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <circle cx="25" cy="21" r="2" fill="#e26d3b" />
+                      <circle cx="25" cy="11" r="2" fill="#2dd4bf" />
+                    </svg>
+                    <div>
+                      <div class="font-mono text-sm font-bold leading-none">ferroswitch</div>
+                      <div class="mt-1 font-mono text-[10px] text-[#64748b]">weighted key pool • 0.38ms overhead</div>
+                    </div>
+                  </div>
+                  <span class="rounded-full border border-[#2dd4bf]/40 bg-[#2dd4bf]/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#0f766e] dark:text-[#2dd4bf]">
+                    ACTIVE ROUTER
+                  </span>
+                </div>
+
+                <!-- Interactive Install Bar -->
+                <div class="overflow-hidden rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-[#f6f5f1]/70 dark:bg-[#07080a] text-left">
+                  <div class="flex items-center justify-between border-b border-[#e4e2dc] dark:border-[#1b1f27] px-3 py-2">
+                    <div class="flex gap-1" role="tablist" aria-label="Install method">
+                      <button
+                        type="button"
+                        data-install-tab="cargo"
+                        data-cmd="cargo install ferroswitch"
+                        class="install-tab rounded-md bg-[#e26d3b]/15 px-2.5 py-1 font-mono text-xs font-medium text-[#c84b1c] dark:text-[#f08858]"
+                      >
+                        Cargo
+                      </button>
+                      <button
+                        type="button"
+                        data-install-tab="docker"
+                        data-cmd="docker run -p 8080:8080 ghcr.io/sarveshmishra/ferroswitch:latest"
+                        class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-[#64748b] hover:text-[#141416] dark:hover:text-white"
+                      >
+                        Docker
+                      </button>
+                      <button
+                        type="button"
+                        data-install-tab="curl"
+                        data-cmd="curl -fsSL https://ferroswitch.bexiko.com/install.sh | sh"
+                        class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-[#64748b] hover:text-[#141416] dark:hover:text-white"
+                      >
+                        Curl
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      data-copy-target="install-cmd"
+                      class="copy-btn inline-flex items-center gap-1.5 rounded-md border border-[#e4e2dc] dark:border-[#1b1f27] px-2.5 py-1 font-mono text-xs text-[#52525b] dark:text-[#cbd5e1] transition hover:border-[#e26d3b]/60"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <div class="flex items-center gap-2 px-4 py-3 font-mono text-xs sm:text-sm">
+                    <span class="select-none text-[#e26d3b]">$</span>
+                    <code id="install-cmd" class="overflow-x-auto whitespace-nowrap">
+                      cargo install ferroswitch
+                    </code>
+                  </div>
+                </div>
+
+                <!-- CTAs -->
+                <div class="mt-4 flex items-center justify-center gap-3">
+                  <a
+                    href="/docs/getting-started/installation"
+                    class="inline-flex items-center gap-2 rounded-lg bg-[#c84b1c] dark:bg-[#e26d3b] px-5 py-2 text-sm font-semibold text-white dark:text-[#07080a] transition hover:opacity-90"
+                  >
+                    Get Started <span aria-hidden="true">→</span>
+                  </a>
+                  <a
+                    href="https://github.com/SarveshMishra/ferroswitch"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-2 rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-5 py-2 text-sm font-semibold transition hover:border-[#e26d3b]/60"
+                  >
+                    Star on GitHub
+                  </a>
                 </div>
               </div>
             </div>
 
-            <!-- Right Floating Provider OG Logos (Aligned to y=42 (11.6%), y=111 (30.8%), y=180 (50%), y=249 (69.2%), y=318 (88.3%)) -->
-            <!-- 1. OpenAI -->
-            <div class="animate-float-slow absolute right-0 top-[11.6%] w-[210px] -translate-y-1/2">
-              <div class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3.5 py-2 shadow-md transition hover:border-[#2dd4bf]/60">
-                <svg class="h-5 w-5 shrink-0 text-[#141416] dark:text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.896zm16.597 3.855-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365 2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/>
-                </svg>
+            <!-- Right Floating Provider OG Logos (Aligned to y=46 (11.8%), y=120 (30.8%), y=195 (50%), y=270 (69.2%), y=344 (88.2%)) -->
+            <!-- Slot 0: OpenAI <-> DeepSeek -->
+            <div class="animate-float-slow absolute right-0 top-[11.8%] w-[216px] -translate-y-1/2">
+              <div id="slot-0" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#2dd4bf]/60">
+                <span id="slot-0-icon" class="shrink-0">
+                  <svg class="h-5 w-5 text-[#141416] dark:text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073z"/>
+                  </svg>
+                </span>
                 <div class="text-left">
-                  <div class="text-xs font-semibold leading-none">OpenAI</div>
-                  <div class="mt-0.5 font-mono text-[10px] text-[#64748b]">gpt-4o / o3</div>
+                  <div id="slot-0-name" class="text-xs font-semibold leading-none">OpenAI</div>
+                  <div id="slot-0-model" class="mt-0.5 font-mono text-[10px] text-[#64748b]">gpt-4o / o3</div>
                 </div>
               </div>
             </div>
 
-            <!-- 2. Anthropic -->
-            <div class="animate-float-delay absolute right-0 top-[30.8%] w-[210px] -translate-y-1/2">
-              <div class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3.5 py-2 shadow-md transition hover:border-[#e26d3b]/60">
-                <svg class="h-5 w-5 shrink-0 text-[#e26d3b]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017L3.674 20H0L6.57 3.52zm4.132 9.959L8.453 7.687 6.205 13.48h4.496z"/>
-                </svg>
+            <!-- Slot 1: Anthropic <-> Qwen -->
+            <div class="animate-float-delay absolute right-0 top-[30.8%] w-[216px] -translate-y-1/2">
+              <div id="slot-1" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#e26d3b]/60">
+                <span id="slot-1-icon" class="shrink-0">
+                  <svg class="h-5 w-5 text-[#e26d3b]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017L3.674 20H0L6.57 3.52zm4.132 9.959L8.453 7.687 6.205 13.48h4.496z"/>
+                  </svg>
+                </span>
                 <div class="text-left">
-                  <div class="text-xs font-semibold leading-none">Anthropic</div>
-                  <div class="mt-0.5 font-mono text-[10px] text-[#64748b]">claude-3.5-sonnet</div>
+                  <div id="slot-1-name" class="text-xs font-semibold leading-none">Anthropic</div>
+                  <div id="slot-1-model" class="mt-0.5 font-mono text-[10px] text-[#64748b]">claude-3.5-sonnet</div>
                 </div>
               </div>
             </div>
 
-            <!-- 3. Google Gemini -->
-            <div class="animate-float-slow absolute right-0 top-1/2 w-[210px] -translate-y-1/2">
-              <div class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3.5 py-2 shadow-md transition hover:border-[#2dd4bf]/60">
-                <svg class="h-5 w-5 shrink-0 text-[#2dd4bf]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 0C12 6.627 17.373 12 24 12 17.373 12 12 17.373 12 24 12 17.373 6.627 12 0 12 6.627 12 12 6.627 12 0z"/>
-                </svg>
+            <!-- Slot 2: Google Gemini <-> DeepSeek R1 -->
+            <div class="animate-float-slow absolute right-0 top-1/2 w-[216px] -translate-y-1/2">
+              <div id="slot-2" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#2dd4bf]/60">
+                <span id="slot-2-icon" class="shrink-0">
+                  <svg class="h-5 w-5 text-[#2dd4bf]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 0C12 6.627 17.373 12 24 12 17.373 12 12 17.373 12 24 12 17.373 6.627 12 0 12 6.627 12 12 6.627 12 0z"/>
+                  </svg>
+                </span>
                 <div class="text-left">
-                  <div class="text-xs font-semibold leading-none">Google Gemini</div>
-                  <div class="mt-0.5 font-mono text-[10px] text-[#64748b]">gemini-2.5-flash</div>
+                  <div id="slot-2-name" class="text-xs font-semibold leading-none">Google Gemini</div>
+                  <div id="slot-2-model" class="mt-0.5 font-mono text-[10px] text-[#64748b]">gemini-2.5-flash</div>
                 </div>
               </div>
             </div>
 
-            <!-- 4. Mistral -->
-            <div class="animate-float-delay absolute right-0 top-[69.2%] w-[210px] -translate-y-1/2">
-              <div class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3.5 py-2 shadow-md transition hover:border-[#e26d3b]/60">
-                <svg class="h-5 w-5 shrink-0 text-[#f59e0b]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M3 4h4v4H3V4zm14 0h4v4h-4V4zM3 8h8v4H3V8zm10 0h8v4h-8V8zM3 12h18v4H3v-4zm0 4h4v4H3v-4zm7 0h4v4h-4v-4zm7 0h4v4h-4v-4z"/>
-                </svg>
+            <!-- Slot 3: DeepSeek <-> Mistral -->
+            <div class="animate-float-delay absolute right-0 top-[69.2%] w-[216px] -translate-y-1/2">
+              <div id="slot-3" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#e26d3b]/60">
+                <span id="slot-3-icon" class="shrink-0">
+                  <svg class="h-5 w-5 text-[#38bdf8]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.6 13.4c-1.1 1.1-2.8 1.6-4.6 1.6-2.9 0-5.2-1.8-5.7-4.3-.2-.8.5-1.5 1.3-1.3 1.4.4 2.5 1.2 3.3 2.2.8-1.8 2.4-3.3 4.5-3.9.9-.3 1.7.5 1.5 1.4-.4 1.7-.9 3.2-1.9 4.3z"/>
+                  </svg>
+                </span>
                 <div class="text-left">
-                  <div class="text-xs font-semibold leading-none">Mistral</div>
-                  <div class="mt-0.5 font-mono text-[10px] text-[#64748b]">mistral-large</div>
+                  <div id="slot-3-name" class="text-xs font-semibold leading-none">DeepSeek</div>
+                  <div id="slot-3-model" class="mt-0.5 font-mono text-[10px] text-[#64748b]">deepseek-r1 / v3</div>
                 </div>
               </div>
             </div>
 
-            <!-- 5. vLLM / Ollama -->
-            <div class="animate-float-slow absolute right-0 top-[88.3%] w-[210px] -translate-y-1/2">
-              <div class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3.5 py-2 shadow-md transition hover:border-[#2dd4bf]/60">
-                <svg class="h-5 w-5 shrink-0 text-[#94a3b8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="6" rx="2" />
-                  <rect x="3" y="14" width="18" height="6" rx="2" />
-                  <circle cx="7" cy="7" r="1" fill="currentColor" />
-                  <circle cx="7" cy="17" r="1" fill="currentColor" />
-                </svg>
+            <!-- Slot 4: Qwen / vLLM <-> Meta Llama -->
+            <div class="animate-float-slow absolute right-0 top-[88.2%] w-[216px] -translate-y-1/2">
+              <div id="slot-4" class="flex items-center gap-3 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white/95 dark:bg-[#0d0f13]/95 px-3.5 py-2 shadow-md backdrop-blur transition-all duration-300 hover:border-[#2dd4bf]/60">
+                <span id="slot-4-icon" class="shrink-0">
+                  <svg class="h-5 w-5 text-[#a78bfa]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.6 8 12 11.7 5.4 8 12 4.3zM5 9.8l6 3.3v6.5l-6-3.3V9.8zm8 9.8v-6.5l6-3.3v6.5l-6 3.3z"/>
+                  </svg>
+                </span>
                 <div class="text-left">
-                  <div class="text-xs font-semibold leading-none">vLLM / Ollama</div>
-                  <div class="mt-0.5 font-mono text-[10px] text-[#64748b]">llama-3.3-70b</div>
+                  <div id="slot-4-name" class="text-xs font-semibold leading-none">Qwen</div>
+                  <div id="slot-4-model" class="mt-0.5 font-mono text-[10px] text-[#64748b]">qwen-2.5-72b</div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Mobile Responsive Switchboard Flow (Top Ingress -> Center Logo -> Provider Logos) -->
-          <div class="mt-10 flex flex-col items-center gap-3 lg:hidden">
-            <div class="flex flex-wrap items-center justify-center gap-2 font-mono text-[11px]">
-              <span class="rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-2.5 py-1.5 shadow-sm">
-                <span class="text-[#c84b1c] dark:text-[#f08858]">POST</span> /v1/chat/completions
-              </span>
-              <span class="rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-2.5 py-1.5 shadow-sm">
-                Bearer <span class="text-[#0f766e] dark:text-[#2dd4bf]">fs-vk-*</span>
-              </span>
-            </div>
-
-            <div class="h-6 w-px bg-gradient-to-b from-[#94a3b8]/40 to-[#e26d3b]"></div>
-
-            <div class="animate-float-slow flex items-center gap-3 rounded-2xl border border-[#e26d3b]/50 bg-white dark:bg-[#0d0f13] px-5 py-3 shadow-lg shadow-[#e26d3b]/10 ring-4 ring-[#e26d3b]/10">
-              <svg class="h-8 w-8" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <rect width="32" height="32" rx="7" class="fill-[#141416] stroke-[#2b313c]" stroke-width="1.5" />
-                <path d="M7 11h8l4 10h6" stroke="#e26d3b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-                <path d="M7 21h6l2-5" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-                <circle cx="25" cy="21" r="2" fill="#e26d3b" />
-                <circle cx="25" cy="11" r="2" fill="#2dd4bf" />
-              </svg>
-              <div>
-                <div class="font-mono text-sm font-bold leading-none">ferroswitch</div>
-                <div class="mt-1 font-mono text-[10px] text-[#0f766e] dark:text-[#2dd4bf]">0.38ms router</div>
+          <!-- Mobile Install + Responsive Switchboard Flow (< lg) -->
+          <div class="mt-8 flex flex-col items-center gap-5 lg:hidden">
+            <div class="w-full max-w-md overflow-hidden rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] text-left shadow-lg shadow-black/10">
+              <div class="flex items-center justify-between border-b border-[#e4e2dc] dark:border-[#1b1f27] px-3 py-2">
+                <div class="flex gap-1">
+                  <button
+                    type="button"
+                    data-install-tab="cargo"
+                    data-cmd="cargo install ferroswitch"
+                    class="install-tab rounded-md bg-[#e26d3b]/15 px-2.5 py-1 font-mono text-xs font-medium text-[#c84b1c] dark:text-[#f08858]"
+                  >
+                    Cargo
+                  </button>
+                  <button
+                    type="button"
+                    data-install-tab="docker"
+                    data-cmd="docker run -p 8080:8080 ghcr.io/sarveshmishra/ferroswitch:latest"
+                    class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-[#64748b]"
+                  >
+                    Docker
+                  </button>
+                  <button
+                    type="button"
+                    data-install-tab="curl"
+                    data-cmd="curl -fsSL https://ferroswitch.bexiko.com/install.sh | sh"
+                    class="install-tab rounded-md px-2.5 py-1 font-mono text-xs font-medium text-[#64748b]"
+                  >
+                    Curl
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  data-copy-target="install-cmd-mobile"
+                  class="copy-btn rounded-md border border-[#e4e2dc] dark:border-[#1b1f27] px-2.5 py-1 font-mono text-xs"
+                >
+                  Copy
+                </button>
+              </div>
+              <div class="flex items-center gap-2 px-4 py-3 font-mono text-xs">
+                <span class="select-none text-[#e26d3b]">$</span>
+                <code id="install-cmd-mobile" class="overflow-x-auto whitespace-nowrap">cargo install ferroswitch</code>
               </div>
             </div>
 
-            <div class="h-6 w-px bg-gradient-to-b from-[#e26d3b] to-[#2dd4bf]"></div>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              <a
+                href="/docs/getting-started/installation"
+                class="inline-flex items-center gap-2 rounded-lg bg-[#c84b1c] dark:bg-[#e26d3b] px-5 py-2.5 text-sm font-semibold text-white dark:text-[#07080a]"
+              >
+                Get Started →
+              </a>
+              <a
+                href="https://github.com/SarveshMishra/ferroswitch"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 rounded-lg border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-5 py-2.5 text-sm font-semibold"
+              >
+                Star on GitHub
+              </a>
+            </div>
 
-            <div class="grid w-full max-w-md grid-cols-2 gap-2.5">
-              <div class="flex items-center gap-2.5 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 shadow-sm">
-                <svg class="h-4 w-4 shrink-0 text-[#141416] dark:text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073z"/>
-                </svg>
-                <span class="text-xs font-semibold">OpenAI</span>
-              </div>
-              <div class="flex items-center gap-2.5 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 shadow-sm">
-                <svg class="h-4 w-4 shrink-0 text-[#e26d3b]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017L3.674 20H0L6.57 3.52z"/>
-                </svg>
-                <span class="text-xs font-semibold">Anthropic</span>
-              </div>
-              <div class="flex items-center gap-2.5 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 shadow-sm">
-                <svg class="h-4 w-4 shrink-0 text-[#2dd4bf]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 0C12 6.627 17.373 12 24 12 17.373 12 12 17.373 12 24 12 17.373 6.627 12 0 12 6.627 12 12 6.627 12 0z"/>
-                </svg>
-                <span class="text-xs font-semibold">Gemini</span>
-              </div>
-              <div class="flex items-center gap-2.5 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 shadow-sm">
-                <svg class="h-4 w-4 shrink-0 text-[#f59e0b]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M3 4h4v4H3V4zm14 0h4v4h-4V4zM3 8h8v4H3V8zm10 0h8v4h-8V8zM3 12h18v4H3v-4z"/>
-                </svg>
-                <span class="text-xs font-semibold">Mistral</span>
-              </div>
-              <div class="col-span-2 flex items-center justify-center gap-2.5 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 shadow-sm">
-                <svg class="h-4 w-4 shrink-0 text-[#94a3b8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="6" rx="2" />
-                  <rect x="3" y="14" width="18" height="6" rx="2" />
-                </svg>
-                <span class="text-xs font-semibold">vLLM / Ollama</span>
-              </div>
+            <div class="h-5 w-px bg-gradient-to-b from-[#94a3b8]/40 to-[#e26d3b]"></div>
+
+            <div class="grid w-full max-w-md grid-cols-2 gap-2.5 font-mono text-xs">
+              <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 text-center">OpenAI • gpt-4o</div>
+              <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 text-center">Anthropic • claude</div>
+              <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 text-center">DeepSeek • R1/V3</div>
+              <div class="rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 text-center">Qwen • 2.5-72B</div>
+              <div class="col-span-2 rounded-xl border border-[#e4e2dc] dark:border-[#1b1f27] bg-white dark:bg-[#0d0f13] px-3 py-2 text-center">Gemini • Mistral • vLLM / Ollama</div>
             </div>
           </div>
         </div>
@@ -866,23 +889,85 @@ data: [DONE]</code></pre>
         document.getElementById('mobile-menu')?.classList.toggle('hidden');
       });
 
-      // Install tabs
+      // Install tabs (sync desktop + mobile)
       const installTabs = document.querySelectorAll('.install-tab');
       const installCmdEl = document.getElementById('install-cmd');
+      const installCmdMobileEl = document.getElementById('install-cmd-mobile');
       installTabs.forEach((tab) => {
         tab.addEventListener('click', () => {
           const cmd = tab.getAttribute('data-cmd');
-          if (cmd && installCmdEl) {
-            installCmdEl.textContent = cmd;
-          }
+          const key = tab.getAttribute('data-install-tab');
+          if (cmd && installCmdEl) installCmdEl.textContent = cmd;
+          if (cmd && installCmdMobileEl) installCmdMobileEl.textContent = cmd;
           installTabs.forEach((t) => {
-            t.classList.remove('bg-[#e26d3b]/15', 'text-[#c84b1c]', 'dark:text-[#f08858]');
-            t.classList.add('text-[#64748b]');
+            const active = t.getAttribute('data-install-tab') === key;
+            t.classList.toggle('bg-[#e26d3b]/15', active);
+            t.classList.toggle('text-[#c84b1c]', active);
+            t.classList.toggle('dark:text-[#f08858]', active);
+            t.classList.toggle('text-[#64748b]', !active);
           });
-          tab.classList.add('bg-[#e26d3b]/15', 'text-[#c84b1c]', 'dark:text-[#f08858]');
-          tab.classList.remove('text-[#64748b]');
         });
       });
+
+      // Rotating multi-provider & model nodes (OpenAI, Anthropic, Gemini, DeepSeek, Qwen, Mistral, Llama)
+      const providerPool = [
+        {
+          name: 'OpenAI',
+          model: 'gpt-4o / o3',
+          icon: '<svg class="h-5 w-5 text-[#141416] dark:text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073z"/></svg>',
+        },
+        {
+          name: 'Anthropic',
+          model: 'claude-3.5-sonnet',
+          icon: '<svg class="h-5 w-5 text-[#e26d3b]" viewBox="0 0 24 24" fill="currentColor"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017L3.674 20H0L6.57 3.52zm4.132 9.959L8.453 7.687 6.205 13.48h4.496z"/></svg>',
+        },
+        {
+          name: 'Google Gemini',
+          model: 'gemini-2.5-flash',
+          icon: '<svg class="h-5 w-5 text-[#2dd4bf]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C12 6.627 17.373 12 24 12 17.373 12 12 17.373 12 24 12 17.373 6.627 12 0 12 6.627 12 12 6.627 12 0z"/></svg>',
+        },
+        {
+          name: 'DeepSeek',
+          model: 'deepseek-r1 / v3',
+          icon: '<svg class="h-5 w-5 text-[#38bdf8]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.6 13.4c-1.1 1.1-2.8 1.6-4.6 1.6-2.9 0-5.2-1.8-5.7-4.3-.2-.8.5-1.5 1.3-1.3 1.4.4 2.5 1.2 3.3 2.2.8-1.8 2.4-3.3 4.5-3.9.9-.3 1.7.5 1.5 1.4-.4 1.7-.9 3.2-1.9 4.3z"/></svg>',
+        },
+        {
+          name: 'Qwen',
+          model: 'qwen-2.5-72b / qwq',
+          icon: '<svg class="h-5 w-5 text-[#a78bfa]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.6 8 12 11.7 5.4 8 12 4.3zM5 9.8l6 3.3v6.5l-6-3.3V9.8zm8 9.8v-6.5l6-3.3v6.5l-6 3.3z"/></svg>',
+        },
+        {
+          name: 'Mistral',
+          model: 'mistral-large / codestral',
+          icon: '<svg class="h-5 w-5 text-[#f59e0b]" viewBox="0 0 24 24" fill="currentColor"><path d="M3 4h4v4H3V4zm14 0h4v4h-4V4zM3 8h8v4H3V8zm10 0h8v4h-8V8zM3 12h18v4H3v-4zm0 4h4v4H3v-4zm7 0h4v4h-4v-4zm7 0h4v4h-4v-4z"/></svg>',
+        },
+        {
+          name: 'vLLM / Llama',
+          model: 'llama-3.3-70b',
+          icon: '<svg class="h-5 w-5 text-[#94a3b8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="2" /><rect x="3" y="14" width="18" height="6" rx="2" /><circle cx="7" cy="7" r="1" fill="currentColor" /><circle cx="7" cy="17" r="1" fill="currentColor" /></svg>',
+        },
+      ];
+
+      let rotationStep = 0;
+      setInterval(() => {
+        rotationStep = (rotationStep + 1) % providerPool.length;
+        for (let i = 0; i < 5; i++) {
+          const item = providerPool[(rotationStep + i) % providerPool.length];
+          const card = document.getElementById(`slot-${i}`);
+          const iconEl = document.getElementById(`slot-${i}-icon`);
+          const nameEl = document.getElementById(`slot-${i}-name`);
+          const modelEl = document.getElementById(`slot-${i}-model`);
+          if (!card || !iconEl || !nameEl || !modelEl) continue;
+
+          card.style.opacity = '0.45';
+          setTimeout(() => {
+            iconEl.innerHTML = item.icon;
+            nameEl.textContent = item.name;
+            modelEl.textContent = item.model;
+            card.style.opacity = '1';
+          }, 180);
+        }
+      }, 2800);
 
       // Interactive switchboard simulator
       const scenarios = {
