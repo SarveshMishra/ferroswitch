@@ -1,0 +1,37 @@
+---
+title: Failover & Key Selection
+description: Weighted key distribution, automatic retries, and cooldown circuit breaking.
+---
+
+Upstream LLM providers frequently return `429 Too Many Requests` or transient `5xx` errors under load. `ferroswitch` handles key selection and failover automatically on the hot path.
+
+## Weighted Key Selection
+
+Each provider accepts multiple `[[providers.<name>.keys]]` entries with an integer `weight`:
+
+```toml
+[routing]
+max_retries = 2
+cooldown_seconds = 30
+
+[[providers.openai.keys]]
+id = "tier5-key-a"
+api_key = "env:OPENAI_KEY_A"
+weight = 75
+
+[[providers.openai.keys]]
+id = "tier5-key-b"
+api_key = "env:OPENAI_KEY_B"
+weight = 25
+```
+
+1. **Weighted distribution**: Active keys are chosen proportionally to their configured `weight`.
+2. **Hot-reload ready**: Configuration lives inside `ArcSwap<GatewayConfig>`, allowing lock-free reads per request.
+
+## Cooldowns & Automatic Retries
+
+When an upstream attempt fails with a retryable status (`429`, `500`, `502`, `503`, `504`) or a transport timeout:
+
+- The failing key is placed in cooldown for `cooldown_seconds`.
+- `ferroswitch` immediately retries the request using the next healthy key in the pool (up to `max_retries` attempts), or falls back to configured fallback providers.
+- Once `cooldown_seconds` elapses, the key automatically re-enters rotation.
