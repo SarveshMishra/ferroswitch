@@ -32,7 +32,7 @@ async fn main() -> ExitCode {
         "loaded gateway configuration"
     );
 
-    if let Err(err) = server::run_server(addr).await {
+    if let Err(err) = server::run_server(addr, store).await {
         tracing::error!(error = %err, "server exited with error");
         return ExitCode::FAILURE;
     }

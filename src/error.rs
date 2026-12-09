@@ -3,8 +3,9 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use serde::Serialize;
 use thiserror::Error;
+
+use crate::schema::{OpenAiErrorBody, OpenAiErrorResponse};
 
 /// Top-level error type for the Ferroswitch gateway.
 #[derive(Debug, Error)]
@@ -29,24 +30,40 @@ pub enum GatewayError {
     #[error("TOML parse error: {0}")]
     TomlParse(#[from] toml::de::Error),
 
+    /// Invalid client request payload or parameters.
+    #[error("bad request: {0}")]
+    BadRequest(String),
+
+    /// Requested feature is not yet supported.
+    #[error("not implemented: {0}")]
+    NotImplemented(String),
+
+    /// No enabled provider or API key is available for the requested model.
+    #[error("no provider available: {0}")]
+    NoProviderAvailable(String),
+
+    /// Transport-level failure talking to an upstream provider.
+    #[error("upstream transport error: {0}")]
+    UpstreamTransport(#[from] reqwest::Error),
+
+    /// Structured error returned by an upstream provider.
+    #[error("upstream error ({status}): {}", body.error.message)]
+    UpstreamResponse {
+        status: StatusCode,
+        body: OpenAiErrorResponse,
+    },
+
     /// Unexpected internal gateway error.
     #[error("internal error: {0}")]
     Internal(String),
 }
 
-#[derive(Serialize)]
-struct ErrorBody {
-    error: ErrorDetail,
-}
-
-#[derive(Serialize)]
-struct ErrorDetail {
-    message: String,
-    r#type: &'static str,
-}
-
 impl IntoResponse for GatewayError {
     fn into_response(self) -> Response {
+        if let GatewayError::UpstreamResponse { status, body } = self {
+            return (status, Json(body)).into_response();
+        }
+
         let (status, error_type, message) = match &self {
             GatewayError::Io(_)
             | GatewayError::Internal(_)
@@ -56,15 +73,36 @@ impl IntoResponse for GatewayError {
                 "internal_error",
                 self.to_string(),
             ),
-            GatewayError::InvalidAddress { .. } => {
+            GatewayError::InvalidAddress { .. } | GatewayError::BadRequest(_) => {
                 (StatusCode::BAD_REQUEST, "invalid_request_error", self.to_string())
             }
+            GatewayError::NotImplemented(_) => (
+                StatusCode::NOT_IMPLEMENTED,
+                "not_implemented",
+                self.to_string(),
+            ),
+            GatewayError::NoProviderAvailable(_) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "service_unavailable",
+                self.to_string(),
+            ),
+            GatewayError::UpstreamTransport(err) => {
+                let status = if err.is_timeout() {
+                    StatusCode::GATEWAY_TIMEOUT
+                } else {
+                    StatusCode::BAD_GATEWAY
+                };
+                (status, "upstream_error", self.to_string())
+            }
+            GatewayError::UpstreamResponse { .. } => unreachable!("handled above"),
         };
 
-        let body = ErrorBody {
-            error: ErrorDetail {
+        let body = OpenAiErrorResponse {
+            error: OpenAiErrorBody {
                 message,
-                r#type: error_type,
+                r#type: error_type.to_string(),
+                param: None,
+                code: None,
             },
         };
 
