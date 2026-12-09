@@ -25,8 +25,9 @@ use crate::{
         routing::{is_retryable_error, KeyPool},
         ProviderCandidate,
     },
-    schema::ChatCompletionRequest,
+    schema::{ChatCompletionRequest, Usage},
     store::{CreateVirtualKeyRequest, UpdateVirtualKeyRequest, VirtualKeyStore},
+    telemetry::MetricsRegistry,
 };
 
 /// Shared application state passed to Axum request handlers.
@@ -38,6 +39,7 @@ pub struct AppState {
     pub key_pool: KeyPool,
     pub store: VirtualKeyStore,
     pub rate_limiter: RateLimiter,
+    pub metrics: MetricsRegistry,
 }
 
 impl AppState {
@@ -55,6 +57,7 @@ impl AppState {
             key_pool: KeyPool::new(),
             store,
             rate_limiter: RateLimiter::new(),
+            metrics: MetricsRegistry::new(),
         }
     }
 }
@@ -75,6 +78,7 @@ pub fn build_router() -> Router {
 pub fn build_router_with_state(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health_handler))
+        .route("/metrics", get(metrics_handler))
         .route("/v1/chat/completions", post(chat_completions_handler))
         .route("/admin/keys", post(create_key_handler).get(list_keys_handler))
         .route(
@@ -97,6 +101,17 @@ async fn health_handler() -> (StatusCode, Json<HealthResponse>) {
             status: "ok".to_string(),
             components,
         }),
+    )
+}
+
+async fn metrics_handler(State(state): State<AppState>) -> impl IntoResponse {
+    (
+        StatusCode::OK,
+        [(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("text/plain; version=0.0.4; charset=utf-8"),
+        )],
+        state.metrics.render_prometheus(),
     )
 }
 
@@ -172,17 +187,41 @@ async fn chat_completions_handler(
     headers: HeaderMap,
     Json(mut request): Json<ChatCompletionRequest>,
 ) -> Result<Response, GatewayError> {
+    let started_at = Instant::now();
     let snapshot = state.config.snapshot();
     let requested_model = request.model.clone();
-    let virtual_key = authorize_virtual_key(
+    let virtual_key = match authorize_virtual_key(
         &headers,
         snapshot.auth.require_virtual_key,
         &requested_model,
         &state.store,
         &state.rate_limiter,
     )
-    .await?;
-    let candidates = resolve_targets(&snapshot, &requested_model)?;
+    .await
+    {
+        Ok(vk) => vk,
+        Err(err) => {
+            state.metrics.record_request(
+                "gateway",
+                &requested_model,
+                err.status_code().as_u16(),
+                started_at.elapsed(),
+            );
+            return Err(err);
+        }
+    };
+    let candidates = match resolve_targets(&snapshot, &requested_model) {
+        Ok(candidates) => candidates,
+        Err(err) => {
+            state.metrics.record_request(
+                "gateway",
+                &requested_model,
+                err.status_code().as_u16(),
+                started_at.elapsed(),
+            );
+            return Err(err);
+        }
+    };
 
     let max_attempts = snapshot.routing.max_retries.saturating_add(1);
     let cooldown_duration = Duration::from_secs(snapshot.routing.key_cooldown_secs);
@@ -190,12 +229,16 @@ async fn chat_completions_handler(
 
     let mut attempts = 0usize;
     let mut last_error: Option<GatewayError> = None;
+    let mut last_provider: Option<String> = None;
+    let mut last_model: Option<String> = None;
 
     'outer: for candidate in &candidates {
         let Some(provider_cfg) = snapshot.providers.get(&candidate.provider_name) else {
             continue;
         };
         request.model = candidate.model.clone();
+        last_provider = Some(candidate.provider_name.clone());
+        last_model = Some(candidate.model.clone());
         let mut tried_keys = Vec::new();
 
         while attempts < max_attempts {
@@ -213,27 +256,49 @@ async fn chat_completions_handler(
             let api_key = &provider_cfg.keys[key_idx].value;
 
             match dispatch_provider_request(&state, candidate, api_key, &request).await {
-                Ok((response, total_tokens)) => {
-                    if let (Some(vk), Some(tokens)) = (&virtual_key, total_tokens) {
-                        state
-                            .rate_limiter
-                            .record_tokens(&vk.id, tokens, Instant::now());
-                        if let Err(err) = state
-                            .store
-                            .record_usage(&vk.id, tokens as i64, estimate_spend_usd(tokens))
-                            .await
-                        {
-                            tracing::warn!(
-                                key_id = %vk.id,
-                                error = %err,
-                                "failed to persist virtual key token usage"
-                            );
+                Ok((response, usage)) => {
+                    let status = response.status().as_u16();
+                    state.metrics.record_request(
+                        &candidate.provider_name,
+                        &candidate.model,
+                        status,
+                        started_at.elapsed(),
+                    );
+                    if let Some(usage) = usage {
+                        state.metrics.record_tokens(
+                            &candidate.provider_name,
+                            &candidate.model,
+                            usage.prompt_tokens as u64,
+                            usage.completion_tokens as u64,
+                        );
+                        if let Some(vk) = &virtual_key {
+                            let tokens = usage.total_tokens as u64;
+                            state
+                                .rate_limiter
+                                .record_tokens(&vk.id, tokens, Instant::now());
+                            if let Err(err) = state
+                                .store
+                                .record_usage(&vk.id, tokens as i64, estimate_spend_usd(tokens))
+                                .await
+                            {
+                                tracing::warn!(
+                                    key_id = %vk.id,
+                                    error = %err,
+                                    "failed to persist virtual key token usage"
+                                );
+                            }
                         }
                     }
                     return Ok(response);
                 }
                 Err(err) => {
                     if !is_retryable_error(&err) {
+                        state.metrics.record_request(
+                            &candidate.provider_name,
+                            &candidate.model,
+                            err.status_code().as_u16(),
+                            started_at.elapsed(),
+                        );
                         return Err(err);
                     }
                     tracing::warn!(
@@ -262,7 +327,14 @@ async fn chat_completions_handler(
         }
     }
 
-    Err(last_error.unwrap_or(GatewayError::NoProviderAvailable(requested_model)))
+    let err = last_error.unwrap_or(GatewayError::NoProviderAvailable(requested_model.clone()));
+    state.metrics.record_request(
+        last_provider.as_deref().unwrap_or("gateway"),
+        last_model.as_deref().unwrap_or(&requested_model),
+        err.status_code().as_u16(),
+        started_at.elapsed(),
+    );
+    Err(err)
 }
 
 async fn dispatch_provider_request(
@@ -270,7 +342,7 @@ async fn dispatch_provider_request(
     candidate: &ProviderCandidate,
     api_key: &str,
     request: &ChatCompletionRequest,
-) -> Result<(Response, Option<u64>), GatewayError> {
+) -> Result<(Response, Option<Usage>), GatewayError> {
     if request.stream == Some(true) {
         return match candidate.provider_kind {
             ProviderKind::OpenAi | ProviderKind::Custom => {
@@ -305,8 +377,8 @@ async fn dispatch_provider_request(
         }
     };
 
-    let total_tokens = response.usage.as_ref().map(|u| u.total_tokens as u64);
-    Ok((Json(response).into_response(), total_tokens))
+    let usage = response.usage.clone();
+    Ok((Json(response).into_response(), usage))
 }
 
 fn sse_response<S>(stream: S) -> Response

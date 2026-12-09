@@ -103,6 +103,7 @@ async fn setup_router(
         key_pool: KeyPool::new(),
         store: store.clone(),
         rate_limiter: RateLimiter::new(),
+        metrics: ferroswitch::telemetry::MetricsRegistry::new(),
     };
 
     (build_router_with_state(state), store)
