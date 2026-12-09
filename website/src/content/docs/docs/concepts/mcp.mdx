@@ -1,0 +1,69 @@
+---
+title: MCP Gateway & Tool Routing
+description: Configure upstream HTTP MCP servers, discover namespaced tools, and execute tool calls via JSON-RPC or REST.
+---
+
+`ferroswitch` acts as a unified **Model Context Protocol (MCP)** gateway in front of one or more upstream HTTP MCP servers.
+
+## Configuration
+
+Register upstream MCP servers under `[mcp_servers.<name>]` in `ferroswitch.toml`:
+
+```toml
+[mcp_servers.weather]
+url = "https://mcp.example.com/weather"
+tools_to_execute = ["get_forecast"] # Optional allowlist; empty = allow all
+timeout_secs = 15
+
+[mcp_servers.weather.headers]
+Authorization = "Bearer ${MCP_WEATHER_TOKEN}"
+
+[mcp_servers.docs]
+url = "http://127.0.0.1:9100/mcp"
+```
+
+- **Namespacing:** Every discovered tool is automatically prefixed with `<server>/` (for example, `weather/get_forecast` and `docs/search_docs`) so multiple servers never collide.
+- **Allowlists:** When `tools_to_execute` is non-empty, only listed tools are returned by `tools/list` or permitted on execution.
+- **Virtual Keys:** When `auth.require_virtual_key = true`, both `/mcp` and `/v1/mcp/tool/execute` require a valid `Authorization: Bearer fs-vk-...` virtual key.
+
+## JSON-RPC Endpoint (`POST /mcp`)
+
+`POST /mcp` speaks standard JSON-RPC 2.0 (`initialize`, `notifications/initialized`, `ping`, `tools/list`, and `tools/call`):
+
+```bash
+# Discover tools across all enabled MCP servers
+curl -s http://127.0.0.1:8080/mcp \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/list"
+  }'
+
+# Execute a namespaced tool
+curl -s http://127.0.0.1:8080/mcp \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "weather/get_forecast",
+      "arguments": { "city": "Tokyo" }
+    }
+  }'
+```
+
+## REST Tool Execution (`POST /v1/mcp/tool/execute`)
+
+For direct REST integrations, call `/v1/mcp/tool/execute` with either an explicit `server` or a `<server>/<tool>` name:
+
+```bash
+curl -s http://127.0.0.1:8080/v1/mcp/tool/execute \
+  -H "Content-Type: application/json" \
+  -d '{
+    "server": "weather",
+    "name": "get_forecast",
+    "arguments": { "city": "Tokyo" }
+  }'
+```

@@ -86,75 +86,70 @@ pub enum GatewayError {
     Migration(#[from] sqlx::migrate::MigrateError),
 }
 
+impl GatewayError {
+    /// Returns the HTTP status code associated with this gateway error.
+    pub fn status_code(&self) -> StatusCode {
+        match self {
+            GatewayError::UpstreamResponse { status, .. } => *status,
+            GatewayError::Io(_)
+            | GatewayError::Internal(_)
+            | GatewayError::Config(_)
+            | GatewayError::TomlParse(_)
+            | GatewayError::Database(_)
+            | GatewayError::Migration(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            GatewayError::InvalidAddress { .. } | GatewayError::BadRequest(_) => {
+                StatusCode::BAD_REQUEST
+            }
+            GatewayError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
+            GatewayError::Forbidden(_) => StatusCode::FORBIDDEN,
+            GatewayError::RateLimited(_) | GatewayError::BudgetExceeded(_) => {
+                StatusCode::TOO_MANY_REQUESTS
+            }
+            GatewayError::NotFound(_) => StatusCode::NOT_FOUND,
+            GatewayError::NotImplemented(_) => StatusCode::NOT_IMPLEMENTED,
+            GatewayError::NoProviderAvailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+            GatewayError::UpstreamTransport(err) => {
+                if err.is_timeout() {
+                    StatusCode::GATEWAY_TIMEOUT
+                } else {
+                    StatusCode::BAD_GATEWAY
+                }
+            }
+        }
+    }
+}
+
 impl IntoResponse for GatewayError {
     fn into_response(self) -> Response {
         if let GatewayError::UpstreamResponse { status, body } = self {
             return (status, Json(body)).into_response();
         }
 
-        let (status, error_type, message) = match &self {
+        let status = self.status_code();
+        let error_type = match &self {
             GatewayError::Io(_)
             | GatewayError::Internal(_)
             | GatewayError::Config(_)
             | GatewayError::TomlParse(_)
             | GatewayError::Database(_)
-            | GatewayError::Migration(_) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal_error",
-                self.to_string(),
-            ),
+            | GatewayError::Migration(_) => "internal_error",
             GatewayError::InvalidAddress { .. } | GatewayError::BadRequest(_) => {
-                (StatusCode::BAD_REQUEST, "invalid_request_error", self.to_string())
+                "invalid_request_error"
             }
-            GatewayError::Unauthorized(_) => (
-                StatusCode::UNAUTHORIZED,
-                "authentication_error",
-                self.to_string(),
-            ),
-            GatewayError::Forbidden(_) => (
-                StatusCode::FORBIDDEN,
-                "permission_error",
-                self.to_string(),
-            ),
-            GatewayError::RateLimited(_) => (
-                StatusCode::TOO_MANY_REQUESTS,
-                "rate_limit_exceeded",
-                self.to_string(),
-            ),
-            GatewayError::BudgetExceeded(_) => (
-                StatusCode::TOO_MANY_REQUESTS,
-                "insufficient_quota",
-                self.to_string(),
-            ),
-            GatewayError::NotFound(_) => (
-                StatusCode::NOT_FOUND,
-                "not_found_error",
-                self.to_string(),
-            ),
-            GatewayError::NotImplemented(_) => (
-                StatusCode::NOT_IMPLEMENTED,
-                "not_implemented",
-                self.to_string(),
-            ),
-            GatewayError::NoProviderAvailable(_) => (
-                StatusCode::SERVICE_UNAVAILABLE,
-                "service_unavailable",
-                self.to_string(),
-            ),
-            GatewayError::UpstreamTransport(err) => {
-                let status = if err.is_timeout() {
-                    StatusCode::GATEWAY_TIMEOUT
-                } else {
-                    StatusCode::BAD_GATEWAY
-                };
-                (status, "upstream_error", self.to_string())
-            }
+            GatewayError::Unauthorized(_) => "authentication_error",
+            GatewayError::Forbidden(_) => "permission_error",
+            GatewayError::RateLimited(_) => "rate_limit_exceeded",
+            GatewayError::BudgetExceeded(_) => "insufficient_quota",
+            GatewayError::NotFound(_) => "not_found_error",
+            GatewayError::NotImplemented(_) => "not_implemented",
+            GatewayError::NoProviderAvailable(_) => "service_unavailable",
+            GatewayError::UpstreamTransport(_) => "upstream_error",
             GatewayError::UpstreamResponse { .. } => unreachable!("handled above"),
         };
 
         let body = OpenAiErrorResponse {
             error: OpenAiErrorBody {
-                message,
+                message: self.to_string(),
                 r#type: error_type.to_string(),
                 param: None,
                 code: None,
