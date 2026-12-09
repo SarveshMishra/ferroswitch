@@ -3,6 +3,8 @@
 use std::time::Duration;
 
 use axum::http::StatusCode;
+use bytes::Bytes;
+use futures_util::{Stream, TryStreamExt};
 use reqwest::Client;
 
 use crate::{
@@ -51,6 +53,33 @@ impl OpenAiProvider {
         api_key: &str,
         request: &ChatCompletionRequest,
     ) -> Result<ChatCompletionResponse, GatewayError> {
+        let response = self
+            .send_chat_completions(base_url, api_key, request)
+            .await?;
+        let parsed = response.json::<ChatCompletionResponse>().await?;
+        Ok(parsed)
+    }
+
+    /// Sends a streaming `POST /chat/completions` request to OpenAI and returns
+    /// a zero-copy [`Bytes`] pass-through stream of the upstream SSE body.
+    pub async fn chat_completions_stream(
+        &self,
+        base_url: Option<&str>,
+        api_key: &str,
+        request: &ChatCompletionRequest,
+    ) -> Result<impl Stream<Item = Result<Bytes, GatewayError>> + Send + 'static, GatewayError> {
+        let response = self
+            .send_chat_completions(base_url, api_key, request)
+            .await?;
+        Ok(response.bytes_stream().map_err(GatewayError::from))
+    }
+
+    async fn send_chat_completions(
+        &self,
+        base_url: Option<&str>,
+        api_key: &str,
+        request: &ChatCompletionRequest,
+    ) -> Result<reqwest::Response, GatewayError> {
         let url = chat_completions_url(base_url);
 
         let response = self
@@ -65,8 +94,7 @@ impl OpenAiProvider {
             .unwrap_or(StatusCode::BAD_GATEWAY);
 
         if status.is_success() {
-            let parsed = response.json::<ChatCompletionResponse>().await?;
-            return Ok(parsed);
+            return Ok(response);
         }
 
         let body_text = response.text().await.unwrap_or_default();

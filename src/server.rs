@@ -2,8 +2,10 @@ use std::collections::BTreeMap;
 use std::net::SocketAddr;
 
 use axum::{
+    body::Body,
     extract::State,
-    http::StatusCode,
+    http::{header, HeaderName, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -15,7 +17,7 @@ use crate::{
     config::{ConfigStore, GatewayConfig},
     error::GatewayError,
     providers::{openai::OpenAiProvider, resolve_openai_target},
-    schema::{ChatCompletionRequest, ChatCompletionResponse},
+    schema::ChatCompletionRequest,
 };
 
 /// Shared application state passed to Axum request handlers.
@@ -72,23 +74,38 @@ async fn health_handler() -> (StatusCode, Json<HealthResponse>) {
 async fn chat_completions_handler(
     State(state): State<AppState>,
     Json(mut request): Json<ChatCompletionRequest>,
-) -> Result<Json<ChatCompletionResponse>, GatewayError> {
-    if request.stream == Some(true) {
-        return Err(GatewayError::NotImplemented(
-            "streaming chat completions are not implemented yet".to_string(),
-        ));
-    }
-
+) -> Result<Response, GatewayError> {
     let snapshot = state.config.snapshot();
     let target = resolve_openai_target(&snapshot, &request.model)?;
     request.model = target.model;
+
+    if request.stream == Some(true) {
+        let stream = state
+            .openai
+            .chat_completions_stream(Some(&target.base_url), &target.api_key, &request)
+            .await?;
+
+        let mut response = Response::new(Body::from_stream(stream));
+        *response.status_mut() = StatusCode::OK;
+        let headers = response.headers_mut();
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("text/event-stream"),
+        );
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+        headers.insert(
+            HeaderName::from_static("x-accel-buffering"),
+            HeaderValue::from_static("no"),
+        );
+        return Ok(response);
+    }
 
     let response = state
         .openai
         .chat_completions(Some(&target.base_url), &target.api_key, &request)
         .await?;
 
-    Ok(Json(response))
+    Ok(Json(response).into_response())
 }
 
 /// Binds to `addr` and serves HTTP traffic until a shutdown signal is received.
