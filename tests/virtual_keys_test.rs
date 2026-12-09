@@ -104,6 +104,7 @@ async fn setup_router(
         store: store.clone(),
         rate_limiter: RateLimiter::new(),
         metrics: ferroswitch::telemetry::MetricsRegistry::new(),
+        mcp: ferroswitch::mcp::McpGateway::new(),
     };
 
     (build_router_with_state(state), store)

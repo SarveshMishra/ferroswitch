@@ -90,6 +90,7 @@ async fn metrics_endpoint_exposes_requests_latency_and_tokens() {
         store: VirtualKeyStore::in_memory_lazy(),
         rate_limiter: RateLimiter::new(),
         metrics: MetricsRegistry::new(),
+        mcp: ferroswitch::mcp::McpGateway::new(),
     };
     let app = build_router_with_state(state);
 

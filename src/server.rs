@@ -18,6 +18,7 @@ use crate::{
     auth::{authorize_admin, authorize_virtual_key, estimate_spend_usd, RateLimiter},
     config::{ConfigStore, GatewayConfig, ProviderKind},
     error::GatewayError,
+    mcp::{ExecuteToolRequest, JsonRpcRequest, McpGateway},
     providers::{
         anthropic::AnthropicProvider,
         openai::OpenAiProvider,
@@ -40,6 +41,7 @@ pub struct AppState {
     pub store: VirtualKeyStore,
     pub rate_limiter: RateLimiter,
     pub metrics: MetricsRegistry,
+    pub mcp: McpGateway,
 }
 
 impl AppState {
@@ -58,6 +60,7 @@ impl AppState {
             store,
             rate_limiter: RateLimiter::new(),
             metrics: MetricsRegistry::new(),
+            mcp: McpGateway::new(),
         }
     }
 }
@@ -80,6 +83,8 @@ pub fn build_router_with_state(state: AppState) -> Router {
         .route("/health", get(health_handler))
         .route("/metrics", get(metrics_handler))
         .route("/v1/chat/completions", post(chat_completions_handler))
+        .route("/mcp", post(mcp_json_rpc_handler))
+        .route("/v1/mcp/tool/execute", post(mcp_execute_tool_handler))
         .route("/admin/keys", post(create_key_handler).get(list_keys_handler))
         .route(
             "/admin/keys/:id",
@@ -335,6 +340,90 @@ async fn chat_completions_handler(
         started_at.elapsed(),
     );
     Err(err)
+}
+
+async fn mcp_json_rpc_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<JsonRpcRequest>,
+) -> Result<Response, GatewayError> {
+    let started_at = Instant::now();
+    let snapshot = state.config.snapshot();
+    if let Err(err) = authorize_virtual_key(
+        &headers,
+        snapshot.auth.require_virtual_key,
+        "mcp",
+        &state.store,
+        &state.rate_limiter,
+    )
+    .await
+    {
+        state.metrics.record_request(
+            "mcp",
+            &req.method,
+            err.status_code().as_u16(),
+            started_at.elapsed(),
+        );
+        return Err(err);
+    }
+
+    let method = req.method.clone();
+    let rpc_resp = state.mcp.handle_json_rpc(&snapshot, req).await;
+    state
+        .metrics
+        .record_request("mcp", &method, StatusCode::OK.as_u16(), started_at.elapsed());
+    Ok((StatusCode::OK, Json(rpc_resp)).into_response())
+}
+
+async fn mcp_execute_tool_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<ExecuteToolRequest>,
+) -> Result<Response, GatewayError> {
+    let started_at = Instant::now();
+    let snapshot = state.config.snapshot();
+    if let Err(err) = authorize_virtual_key(
+        &headers,
+        snapshot.auth.require_virtual_key,
+        "mcp",
+        &state.store,
+        &state.rate_limiter,
+    )
+    .await
+    {
+        state.metrics.record_request(
+            "mcp",
+            &req.name,
+            err.status_code().as_u16(),
+            started_at.elapsed(),
+        );
+        return Err(err);
+    }
+
+    match state
+        .mcp
+        .execute_tool(&snapshot, req.server.as_deref(), &req.name, req.arguments)
+        .await
+    {
+        Ok(exec) => {
+            state.metrics.record_request(
+                "mcp",
+                &format!("{}/{}", exec.server, exec.tool),
+                StatusCode::OK.as_u16(),
+                started_at.elapsed(),
+            );
+            Ok((StatusCode::OK, Json(exec)).into_response())
+        }
+        Err(err) => {
+            state.metrics.record_request(
+                "mcp",
+                &req.name,
+                err.status_code().as_u16(),
+                started_at.elapsed(),
+            );
+            Err(err)
+        }
+    }
 }
 
 async fn dispatch_provider_request(

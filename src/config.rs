@@ -25,6 +25,7 @@ pub struct GatewayConfig {
     pub storage: StorageConfig,
     pub auth: AuthConfig,
     pub providers: BTreeMap<String, ProviderConfig>,
+    pub mcp_servers: BTreeMap<String, McpServerConfig>,
 }
 
 /// SQLite persistence configuration.
@@ -158,6 +159,29 @@ impl Default for ApiKeyConfig {
     }
 }
 
+/// Configuration for an upstream HTTP MCP server.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct McpServerConfig {
+    pub url: String,
+    pub headers: BTreeMap<String, String>,
+    pub tools_to_execute: Vec<String>,
+    pub timeout_secs: Option<u64>,
+    pub enabled: bool,
+}
+
+impl Default for McpServerConfig {
+    fn default() -> Self {
+        Self {
+            url: String::new(),
+            headers: BTreeMap::new(),
+            tools_to_execute: Vec::new(),
+            timeout_secs: None,
+            enabled: true,
+        }
+    }
+}
+
 impl GatewayConfig {
     /// Parses TOML configuration and expands environment variable references.
     pub fn from_toml_str(toml_str: &str) -> Result<Self, GatewayError> {
@@ -223,6 +247,13 @@ impl GatewayConfig {
             }
         }
 
+        for mcp_server in self.mcp_servers.values_mut() {
+            mcp_server.url = expand_env_vars_with(&mcp_server.url, lookup)?;
+            for value in mcp_server.headers.values_mut() {
+                *value = expand_env_vars_with(value, lookup)?;
+            }
+        }
+
         Ok(())
     }
 
@@ -259,6 +290,32 @@ impl GatewayConfig {
                 if key.weight == 0 {
                     return Err(GatewayError::Config(format!(
                         "provider '{provider_name}' key[{idx}] weight must be greater than 0"
+                    )));
+                }
+            }
+        }
+
+        for (server_name, mcp_server) in &self.mcp_servers {
+            if !mcp_server.enabled {
+                continue;
+            }
+            if server_name.trim().is_empty() || server_name.contains('/') {
+                return Err(GatewayError::Config(format!(
+                    "mcp_server '{server_name}' name must be non-empty and must not contain '/'"
+                )));
+            }
+            let trimmed_url = mcp_server.url.trim();
+            if trimmed_url.is_empty()
+                || (!trimmed_url.starts_with("http://") && !trimmed_url.starts_with("https://"))
+            {
+                return Err(GatewayError::Config(format!(
+                    "mcp_server '{server_name}' url must start with http:// or https://"
+                )));
+            }
+            if let Some(timeout) = mcp_server.timeout_secs {
+                if timeout == 0 {
+                    return Err(GatewayError::Config(format!(
+                        "mcp_server '{server_name}' timeout_secs must be greater than 0"
                     )));
                 }
             }
