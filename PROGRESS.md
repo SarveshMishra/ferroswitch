@@ -8,7 +8,8 @@ Linear Project: [ferroswitch](https://linear.app/oncallalert/project/ferroswitch
 
 1. [x] [SAAS-74](https://linear.app/oncallalert/issue/SAAS-74) — Project scaffold (`Cargo.toml` dependencies, `axum` server, `GET /health` endpoint returning JSON status, graceful shutdown, structured `tracing` logs, integration test)
    - Added `Cargo.toml`, `src/{lib,main,error,server,telemetry}.rs`, and `tests/health_test.rs` with `axum` `GET /health`, `thiserror` error types, JSON `tracing`, and graceful shutdown.
-2. [ ] [SAAS-75](https://linear.app/oncallalert/issue/SAAS-75) — Config loader (TOML + env var expansion for server, providers, and weighted API keys; hot-reloadable via `ArcSwap`, unit tests)
+2. [x] [SAAS-75](https://linear.app/oncallalert/issue/SAAS-75) — Config loader (TOML + env var expansion for server, providers, and weighted API keys; hot-reloadable via `ArcSwap`, unit tests)
+   - Added `src/config.rs` with `GatewayConfig`, `ProviderConfig`, `ApiKeyConfig`, `${VAR}`/`${VAR:-default}`/`env:VAR` expansion, `ConfigStore` (`ArcSwap`), and 5 unit tests.
 3. [ ] [SAAS-76](https://linear.app/oncallalert/issue/SAAS-76) — Unified request/response schema (OpenAI-compatible `POST /v1/chat/completions` request, response, usage, error, and streaming chunk types with `serde` round-trip tests)
 4. [ ] [SAAS-77](https://linear.app/oncallalert/issue/SAAS-77) — OpenAI provider adapter (non-streaming `POST /v1/chat/completions` via shared `reqwest` connection pool, auth headers, error mapping, mocked HTTP tests)
 5. [ ] [SAAS-78](https://linear.app/oncallalert/issue/SAAS-78) — Zero-copy SSE streaming (`bytes::Bytes` pass-through stream for `stream: true` on `POST /v1/chat/completions`, proper `text/event-stream` headers and `[DONE]` termination, mocked stream test)

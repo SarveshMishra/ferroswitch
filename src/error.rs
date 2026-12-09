@@ -21,6 +21,14 @@ pub enum GatewayError {
         source: std::net::AddrParseError,
     },
 
+    /// Invalid or unloadable gateway configuration.
+    #[error("configuration error: {0}")]
+    Config(String),
+
+    /// Failed to parse TOML configuration.
+    #[error("TOML parse error: {0}")]
+    TomlParse(#[from] toml::de::Error),
+
     /// Unexpected internal gateway error.
     #[error("internal error: {0}")]
     Internal(String),
@@ -40,7 +48,10 @@ struct ErrorDetail {
 impl IntoResponse for GatewayError {
     fn into_response(self) -> Response {
         let (status, error_type, message) = match &self {
-            GatewayError::Io(_) | GatewayError::Internal(_) => (
+            GatewayError::Io(_)
+            | GatewayError::Internal(_)
+            | GatewayError::Config(_)
+            | GatewayError::TomlParse(_) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal_error",
                 self.to_string(),
