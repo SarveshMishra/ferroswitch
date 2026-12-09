@@ -32,6 +32,7 @@ export default defineConfig({
           items: [
             { label: 'Providers', slug: 'docs/concepts/providers' },
             { label: 'Failover & Key Selection', slug: 'docs/concepts/failover' },
+            { label: 'MCP Gateway & Tool Routing', slug: 'docs/concepts/mcp' },
           ],
         },
         {

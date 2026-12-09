@@ -66,6 +66,7 @@ fn state_with_anthropic(base_url: String, api_key: &str) -> AppState {
         store: ferroswitch::store::VirtualKeyStore::in_memory_lazy(),
         rate_limiter: ferroswitch::auth::RateLimiter::new(),
         metrics: ferroswitch::telemetry::MetricsRegistry::new(),
+        mcp: ferroswitch::mcp::McpGateway::new(),
     }
 }
 

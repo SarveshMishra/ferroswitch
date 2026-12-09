@@ -202,6 +202,7 @@ async fn fails_over_across_keys_on_429_and_respects_cooldown() {
         store: ferroswitch::store::VirtualKeyStore::in_memory_lazy(),
         rate_limiter: ferroswitch::auth::RateLimiter::new(),
         metrics: ferroswitch::telemetry::MetricsRegistry::new(),
+        mcp: ferroswitch::mcp::McpGateway::new(),
     };
     let router = build_router_with_state(state);
 
@@ -278,6 +279,7 @@ async fn fails_over_to_fallback_provider_on_503() {
         store: ferroswitch::store::VirtualKeyStore::in_memory_lazy(),
         rate_limiter: ferroswitch::auth::RateLimiter::new(),
         metrics: ferroswitch::telemetry::MetricsRegistry::new(),
+        mcp: ferroswitch::mcp::McpGateway::new(),
     };
     let router = build_router_with_state(state);
 
@@ -353,6 +355,7 @@ async fn does_not_retry_non_retryable_400_error() {
         store: ferroswitch::store::VirtualKeyStore::in_memory_lazy(),
         rate_limiter: ferroswitch::auth::RateLimiter::new(),
         metrics: ferroswitch::telemetry::MetricsRegistry::new(),
+        mcp: ferroswitch::mcp::McpGateway::new(),
     });
 
     let (status, payload) = send_chat(&router, "primary/gpt-4o-mini").await;
