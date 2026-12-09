@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
+use std::time::{Duration, Instant};
 
 use axum::{
     body::Body,
@@ -16,7 +17,13 @@ use tower_http::trace::TraceLayer;
 use crate::{
     config::{ConfigStore, GatewayConfig, ProviderKind},
     error::GatewayError,
-    providers::{anthropic::AnthropicProvider, openai::OpenAiProvider, resolve_target},
+    providers::{
+        anthropic::AnthropicProvider,
+        openai::OpenAiProvider,
+        resolve_targets,
+        routing::{is_retryable_error, KeyPool},
+        ProviderCandidate,
+    },
     schema::ChatCompletionRequest,
 };
 
@@ -26,6 +33,7 @@ pub struct AppState {
     pub config: ConfigStore,
     pub openai: OpenAiProvider,
     pub anthropic: AnthropicProvider,
+    pub key_pool: KeyPool,
 }
 
 impl AppState {
@@ -35,6 +43,7 @@ impl AppState {
             config,
             openai: OpenAiProvider::new(),
             anthropic: AnthropicProvider::new(),
+            key_pool: KeyPool::new(),
         }
     }
 }
@@ -78,39 +87,108 @@ async fn chat_completions_handler(
     Json(mut request): Json<ChatCompletionRequest>,
 ) -> Result<Response, GatewayError> {
     let snapshot = state.config.snapshot();
-    let target = resolve_target(&snapshot, &request.model)?;
-    request.model = target.model;
+    let requested_model = request.model.clone();
+    let candidates = resolve_targets(&snapshot, &requested_model)?;
 
+    let max_attempts = snapshot.routing.max_retries.saturating_add(1);
+    let cooldown_duration = Duration::from_secs(snapshot.routing.key_cooldown_secs);
+    let backoff_duration = Duration::from_millis(snapshot.routing.retry_backoff_ms);
+
+    let mut attempts = 0usize;
+    let mut last_error: Option<GatewayError> = None;
+
+    'outer: for candidate in &candidates {
+        let Some(provider_cfg) = snapshot.providers.get(&candidate.provider_name) else {
+            continue;
+        };
+        request.model = candidate.model.clone();
+        let mut tried_keys = Vec::new();
+
+        while attempts < max_attempts {
+            let Some(key_idx) = state.key_pool.select_key(
+                &candidate.provider_name,
+                &provider_cfg.keys,
+                &candidate.model,
+                &tried_keys,
+            ) else {
+                break;
+            };
+
+            tried_keys.push(key_idx);
+            attempts += 1;
+            let api_key = &provider_cfg.keys[key_idx].value;
+
+            match dispatch_provider_request(&state, candidate, api_key, &request).await {
+                Ok(response) => return Ok(response),
+                Err(err) => {
+                    if !is_retryable_error(&err) {
+                        return Err(err);
+                    }
+                    tracing::warn!(
+                        provider = %candidate.provider_name,
+                        key_index = key_idx,
+                        attempt = attempts,
+                        max_attempts = max_attempts,
+                        error = %err,
+                        "upstream request failed, cooling down key and failing over"
+                    );
+                    state.key_pool.mark_cooldown(
+                        &candidate.provider_name,
+                        key_idx,
+                        cooldown_duration,
+                        Instant::now(),
+                    );
+                    last_error = Some(err);
+                    if attempts >= max_attempts {
+                        break 'outer;
+                    }
+                    if !backoff_duration.is_zero() {
+                        tokio::time::sleep(backoff_duration).await;
+                    }
+                }
+            }
+        }
+    }
+
+    Err(last_error.unwrap_or(GatewayError::NoProviderAvailable(requested_model)))
+}
+
+async fn dispatch_provider_request(
+    state: &AppState,
+    candidate: &ProviderCandidate,
+    api_key: &str,
+    request: &ChatCompletionRequest,
+) -> Result<Response, GatewayError> {
     if request.stream == Some(true) {
-        return match target.provider_kind {
+        return match candidate.provider_kind {
             ProviderKind::OpenAi | ProviderKind::Custom => {
                 let stream = state
                     .openai
-                    .chat_completions_stream(Some(&target.base_url), &target.api_key, &request)
+                    .chat_completions_stream(Some(&candidate.base_url), api_key, request)
                     .await?;
                 Ok(sse_response(stream))
             }
             ProviderKind::Anthropic => {
                 let stream = state
                     .anthropic
-                    .chat_completions_stream(&target.base_url, &target.api_key, &request)
+                    .chat_completions_stream(&candidate.base_url, api_key, request)
                     .await?;
                 Ok(sse_response(stream))
             }
         };
     }
 
-    let response = match target.provider_kind {
+    let response = match candidate.provider_kind {
         ProviderKind::OpenAi | ProviderKind::Custom => {
             state
                 .openai
-                .chat_completions(Some(&target.base_url), &target.api_key, &request)
+                .chat_completions(Some(&candidate.base_url), api_key, request)
                 .await?
         }
         ProviderKind::Anthropic => {
             state
                 .anthropic
-                .chat_completions(&target.base_url, &target.api_key, &request)
+                .chat_completions(&candidate.base_url, api_key, request)
                 .await?
         }
     };

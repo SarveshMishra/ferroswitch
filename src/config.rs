@@ -11,13 +11,36 @@ use crate::error::GatewayError;
 const DEFAULT_ADDR: &str = "0.0.0.0:8080";
 const DEFAULT_TIMEOUT_SECS: u64 = 60;
 const DEFAULT_KEY_WEIGHT: u32 = 1;
+const DEFAULT_MAX_RETRIES: usize = 2;
+const DEFAULT_KEY_COOLDOWN_SECS: u64 = 30;
+const DEFAULT_RETRY_BACKOFF_MS: u64 = 50;
 
 /// Top-level gateway configuration loaded from TOML and environment variables.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct GatewayConfig {
     pub server: ServerConfig,
+    pub routing: RoutingConfig,
     pub providers: BTreeMap<String, ProviderConfig>,
+}
+
+/// Key selection, retry, and failover configuration.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct RoutingConfig {
+    pub max_retries: usize,
+    pub key_cooldown_secs: u64,
+    pub retry_backoff_ms: u64,
+}
+
+impl Default for RoutingConfig {
+    fn default() -> Self {
+        Self {
+            max_retries: DEFAULT_MAX_RETRIES,
+            key_cooldown_secs: DEFAULT_KEY_COOLDOWN_SECS,
+            retry_backoff_ms: DEFAULT_RETRY_BACKOFF_MS,
+        }
+    }
 }
 
 /// HTTP server bind and timeout configuration.
@@ -67,6 +90,7 @@ pub struct ProviderConfig {
     pub base_url: Option<String>,
     pub keys: Vec<ApiKeyConfig>,
     pub models: Vec<String>,
+    pub fallbacks: Vec<String>,
     pub timeout_secs: Option<u64>,
     pub enabled: bool,
 }
@@ -78,6 +102,7 @@ impl Default for ProviderConfig {
             base_url: None,
             keys: Vec::new(),
             models: Vec::new(),
+            fallbacks: Vec::new(),
             timeout_secs: None,
             enabled: true,
         }

@@ -43,6 +43,7 @@ fn state_with_anthropic(base_url: String, api_key: &str) -> AppState {
             base_url: Some(base_url),
             enabled: true,
             models: vec!["claude-3-5-sonnet-20241022".to_string()],
+            fallbacks: Vec::new(),
             timeout_secs: None,
             keys: vec![ApiKeyConfig {
                 id: Some("ant-key-1".to_string()),
@@ -61,6 +62,7 @@ fn state_with_anthropic(base_url: String, api_key: &str) -> AppState {
         }),
         openai: OpenAiProvider::new(),
         anthropic: AnthropicProvider::with_client(client),
+        key_pool: ferroswitch::providers::routing::KeyPool::new(),
     }
 }
 

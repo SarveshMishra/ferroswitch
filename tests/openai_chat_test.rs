@@ -38,6 +38,7 @@ fn state_with_openai(base_url: String, api_key: &str) -> AppState {
         config: config_with_openai(base_url, api_key),
         openai: OpenAiProvider::with_client(client),
         anthropic: AnthropicProvider::new(),
+        key_pool: ferroswitch::providers::routing::KeyPool::new(),
     }
 }
 
@@ -55,6 +56,7 @@ fn config_with_openai(base_url: String, api_key: &str) -> ConfigStore {
                 ..ApiKeyConfig::default()
             }],
             models: vec!["gpt-4o-mini".to_string()],
+            fallbacks: Vec::new(),
             timeout_secs: Some(10),
             enabled: true,
         },
