@@ -10,8 +10,8 @@ use reqwest::Client;
 use crate::{
     error::GatewayError,
     schema::{
-        ChatCompletionRequest, ChatCompletionResponse, EmbeddingRequest, EmbeddingResponse,
-        OpenAiErrorBody, OpenAiErrorResponse,
+        ChatCompletionRequest, ChatCompletionResponse, CreateResponseRequest, EmbeddingRequest,
+        EmbeddingResponse, OpenAiErrorBody, OpenAiErrorResponse, ResponseObject,
     },
 };
 
@@ -86,6 +86,32 @@ impl OpenAiProvider {
         let response = self.post_json(&url, api_key, request).await?;
         let parsed = response.json::<EmbeddingResponse>().await?;
         Ok(parsed)
+    }
+
+    /// Sends a non-streaming `POST /responses` request to OpenAI.
+    pub async fn responses(
+        &self,
+        base_url: Option<&str>,
+        api_key: &str,
+        request: &CreateResponseRequest,
+    ) -> Result<ResponseObject, GatewayError> {
+        let url = endpoint_url(base_url, "/responses");
+        let response = self.post_json(&url, api_key, request).await?;
+        let parsed = response.json::<ResponseObject>().await?;
+        Ok(parsed)
+    }
+
+    /// Sends a streaming `POST /responses` request to OpenAI and returns
+    /// a zero-copy [`Bytes`] pass-through stream of the upstream SSE body.
+    pub async fn responses_stream(
+        &self,
+        base_url: Option<&str>,
+        api_key: &str,
+        request: &CreateResponseRequest,
+    ) -> Result<impl Stream<Item = Result<Bytes, GatewayError>> + Send + 'static, GatewayError> {
+        let url = endpoint_url(base_url, "/responses");
+        let response = self.post_json(&url, api_key, request).await?;
+        Ok(response.bytes_stream().map_err(GatewayError::from))
     }
 
     async fn post_json<T: serde::Serialize>(
