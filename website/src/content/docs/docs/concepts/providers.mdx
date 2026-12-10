@@ -86,3 +86,20 @@ curl http://localhost:8080/v1/embeddings \
     "input": "Fast Rust AI gateway"
   }'
 ```
+
+## Responses API (`POST /v1/responses`)
+
+`ferroswitch` supports OpenAI's `POST /v1/responses` endpoint across every configured provider:
+- **OpenAI & OpenAI-compatible upstreams:** forwards natively to `/v1/responses` with zero-copy SSE streaming when `stream: true`.
+- **Anthropic & Gemini:** translates `input`, `instructions`, `tools`, and `max_output_tokens` into provider requests and converts both JSON responses and SSE streams (`response.created`, `response.output_text.delta`, `response.completed`) back to the Responses API format.
+
+```bash
+curl http://localhost:8080/v1/responses \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer fs-vk-your-virtual-key" \
+  -d '{
+    "model": "openai/gpt-4o-mini",
+    "instructions": "Respond concisely.",
+    "input": "What is ferroswitch?"
+  }'
+```
