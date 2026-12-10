@@ -9,8 +9,8 @@ use ferroswitch::{
 async fn main() -> ExitCode {
     telemetry::init_tracing();
 
-    let config = match GatewayConfig::load(None) {
-        Ok(cfg) => cfg,
+    let (config, source_path) = match GatewayConfig::load_with_source(None) {
+        Ok(loaded) => loaded,
         Err(err) => {
             tracing::error!(error = %err, "failed to load gateway configuration");
             return ExitCode::FAILURE;
@@ -25,7 +25,7 @@ async fn main() -> ExitCode {
         }
     };
 
-    let store = ConfigStore::new(config);
+    let store = ConfigStore::with_source_path(config, source_path);
     let snapshot = store.snapshot();
     tracing::info!(
         providers = snapshot.providers.len(),

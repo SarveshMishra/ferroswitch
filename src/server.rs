@@ -107,6 +107,7 @@ pub fn build_router_with_state(state: AppState) -> Router {
         .route("/v1/messages", post(anthropic_messages_handler))
         .route("/mcp", post(mcp_json_rpc_handler))
         .route("/v1/mcp/tool/execute", post(mcp_execute_tool_handler))
+        .route("/admin/reload", post(reload_config_handler))
         .route("/admin/keys", post(create_key_handler).get(list_keys_handler))
         .route(
             "/admin/keys/:id",
@@ -207,6 +208,52 @@ async fn delete_key_handler(
         )));
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, serde::Serialize)]
+struct ReloadConfigResponse {
+    status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<String>,
+    providers: usize,
+    mcp_servers: usize,
+}
+
+async fn reload_config_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Response, GatewayError> {
+    let snapshot = state.config.snapshot();
+    authorize_admin(&headers, snapshot.auth.admin_token.as_deref())?;
+
+    let reloaded = state.config.reload()?;
+    let source = state
+        .config
+        .source_path()
+        .map(|path| path.display().to_string())
+        .or_else(|| {
+            std::env::var("FERROSWITCH_CONFIG")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        });
+
+    tracing::info!(
+        providers = reloaded.providers.len(),
+        mcp_servers = reloaded.mcp_servers.len(),
+        source = source.as_deref().unwrap_or("<env>"),
+        "reloaded gateway configuration"
+    );
+
+    Ok((
+        StatusCode::OK,
+        Json(ReloadConfigResponse {
+            status: "reloaded",
+            source,
+            providers: reloaded.providers.len(),
+            mcp_servers: reloaded.mcp_servers.len(),
+        }),
+    )
+        .into_response())
 }
 
 enum ProviderOutcome {
