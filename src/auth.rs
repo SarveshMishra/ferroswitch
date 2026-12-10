@@ -172,6 +172,33 @@ pub async fn authorize_virtual_key(
     store: &VirtualKeyStore,
     rate_limiter: &RateLimiter,
 ) -> Result<Option<VirtualKey>, GatewayError> {
+    authorize_virtual_key_inner(
+        headers,
+        require_virtual_key,
+        Some(model),
+        store,
+        rate_limiter,
+    )
+    .await
+}
+
+/// Authenticates a discovery request (such as `GET /v1/models`) without restricting to a single model.
+pub async fn authorize_virtual_key_discovery(
+    headers: &HeaderMap,
+    require_virtual_key: bool,
+    store: &VirtualKeyStore,
+    rate_limiter: &RateLimiter,
+) -> Result<Option<VirtualKey>, GatewayError> {
+    authorize_virtual_key_inner(headers, require_virtual_key, None, store, rate_limiter).await
+}
+
+async fn authorize_virtual_key_inner(
+    headers: &HeaderMap,
+    require_virtual_key: bool,
+    model: Option<&str>,
+    store: &VirtualKeyStore,
+    rate_limiter: &RateLimiter,
+) -> Result<Option<VirtualKey>, GatewayError> {
     let token = extract_api_token(headers)?;
     let Some(raw_token) = token else {
         if require_virtual_key {
@@ -187,7 +214,7 @@ pub async fn authorize_virtual_key(
         .await?
         .ok_or_else(|| GatewayError::Unauthorized("invalid virtual API key".to_string()))?;
 
-    validate_virtual_key_access(&key, model, unix_timestamp_secs())?;
+    validate_virtual_key_access_opt(&key, model, unix_timestamp_secs())?;
     rate_limiter.check_and_record_request(&key.id, key.rpm_limit, key.tpm_limit, Instant::now())?;
 
     Ok(Some(key))
@@ -197,6 +224,14 @@ pub async fn authorize_virtual_key(
 pub fn validate_virtual_key_access(
     key: &VirtualKey,
     model: &str,
+    now_unix: i64,
+) -> Result<(), GatewayError> {
+    validate_virtual_key_access_opt(key, Some(model), now_unix)
+}
+
+fn validate_virtual_key_access_opt(
+    key: &VirtualKey,
+    model: Option<&str>,
     now_unix: i64,
 ) -> Result<(), GatewayError> {
     if !key.enabled {
@@ -211,10 +246,12 @@ pub fn validate_virtual_key_access(
             ));
         }
     }
-    if !key.allowed_models.is_empty() && !key.allowed_models.iter().any(|m| m == model) {
-        return Err(GatewayError::Forbidden(format!(
-            "virtual API key is not allowed to use model '{model}'"
-        )));
+    if let Some(model) = model {
+        if !key.allowed_models.is_empty() && !key.allowed_models.iter().any(|m| m == model) {
+            return Err(GatewayError::Forbidden(format!(
+                "virtual API key is not allowed to use model '{model}'"
+            )));
+        }
     }
     if let Some(token_budget) = key.token_budget {
         if key.tokens_used >= token_budget {

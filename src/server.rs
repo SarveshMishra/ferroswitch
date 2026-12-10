@@ -18,7 +18,10 @@ use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
 use crate::{
-    auth::{authorize_admin, authorize_virtual_key, estimate_spend_usd, RateLimiter},
+    auth::{
+        authorize_admin, authorize_virtual_key, authorize_virtual_key_discovery,
+        estimate_spend_usd, RateLimiter,
+    },
     config::{ConfigStore, GatewayConfig, ProviderKind},
     error::GatewayError,
     mcp::{ExecuteToolRequest, JsonRpcRequest, McpGateway},
@@ -33,8 +36,11 @@ use crate::{
         routing::{is_retryable_error, KeyPool},
         ProviderCandidate,
     },
-    schema::{ChatCompletionRequest, ChatCompletionResponse},
-    store::{CreateVirtualKeyRequest, UpdateVirtualKeyRequest, VirtualKeyStore},
+    schema::{
+        ChatCompletionRequest, ChatCompletionResponse, EmbeddingRequest, EmbeddingResponse,
+        ModelListResponse, ModelObject,
+    },
+    store::{CreateVirtualKeyRequest, UpdateVirtualKeyRequest, VirtualKey, VirtualKeyStore},
     telemetry::MetricsRegistry,
 };
 
@@ -91,7 +97,10 @@ pub fn build_router_with_state(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health_handler))
         .route("/metrics", get(metrics_handler))
+        .route("/v1/models", get(list_models_handler))
+        .route("/v1/models/:model", get(get_model_handler))
         .route("/v1/chat/completions", post(chat_completions_handler))
+        .route("/v1/embeddings", post(embeddings_handler))
         .route("/v1/messages", post(anthropic_messages_handler))
         .route("/mcp", post(mcp_json_rpc_handler))
         .route("/v1/mcp/tool/execute", post(mcp_execute_tool_handler))
@@ -202,6 +211,99 @@ enum ProviderOutcome {
     Stream(Pin<Box<dyn Stream<Item = Result<Bytes, GatewayError>> + Send>>),
 }
 
+async fn list_models_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Response, GatewayError> {
+    let snapshot = state.config.snapshot();
+    let virtual_key = authorize_virtual_key_discovery(
+        &headers,
+        snapshot.auth.require_virtual_key,
+        &state.store,
+        &state.rate_limiter,
+    )
+    .await?;
+
+    let data = collect_configured_models(&snapshot, virtual_key.as_ref());
+    Ok((
+        StatusCode::OK,
+        Json(ModelListResponse {
+            object: "list".to_string(),
+            data,
+        }),
+    )
+        .into_response())
+}
+
+async fn get_model_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(model): Path<String>,
+) -> Result<Response, GatewayError> {
+    let snapshot = state.config.snapshot();
+    let virtual_key = authorize_virtual_key_discovery(
+        &headers,
+        snapshot.auth.require_virtual_key,
+        &state.store,
+        &state.rate_limiter,
+    )
+    .await?;
+
+    let models = collect_configured_models(&snapshot, virtual_key.as_ref());
+    let found = models.into_iter().find(|entry| {
+        if entry.id == model {
+            return true;
+        }
+        if let Some((provider, id)) = model.split_once('/') {
+            return entry.owned_by == provider && entry.id == id;
+        }
+        false
+    });
+
+    match found {
+        Some(entry) => Ok((StatusCode::OK, Json(entry)).into_response()),
+        None => Err(GatewayError::NotFound(format!("model '{model}' not found"))),
+    }
+}
+
+fn collect_configured_models(
+    config: &GatewayConfig,
+    virtual_key: Option<&VirtualKey>,
+) -> Vec<ModelObject> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut models = Vec::new();
+
+    for (provider_name, provider_cfg) in &config.providers {
+        if !provider_cfg.enabled {
+            continue;
+        }
+        for model_id in &provider_cfg.models {
+            if let Some(vk) = virtual_key {
+                if !vk.allowed_models.is_empty() {
+                    let prefixed = format!("{provider_name}/{model_id}");
+                    if !vk
+                        .allowed_models
+                        .iter()
+                        .any(|m| m == model_id || m == &prefixed)
+                    {
+                        continue;
+                    }
+                }
+            }
+            if seen.insert(model_id.clone()) {
+                models.push(ModelObject {
+                    id: model_id.clone(),
+                    object: "model".to_string(),
+                    created: 0,
+                    owned_by: provider_name.clone(),
+                });
+            }
+        }
+    }
+
+    models
+}
+
 async fn chat_completions_handler(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -211,6 +313,31 @@ async fn chat_completions_handler(
         ProviderOutcome::Json(response) => Ok(Json(response).into_response()),
         ProviderOutcome::Stream(stream) => Ok(sse_response(stream)),
     }
+}
+
+async fn embeddings_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<EmbeddingRequest>,
+) -> Result<Response, GatewayError> {
+    let requested_model = request.model.clone();
+    let state_ref = &state;
+    let response = execute_with_failover(
+        state_ref,
+        &headers,
+        &requested_model,
+        |candidate, api_key| {
+            let mut req = request.clone();
+            req.model = candidate.model.clone();
+            let candidate = candidate.clone();
+            let api_key = api_key.to_string();
+            async move { dispatch_embedding_request(state_ref, &candidate, &api_key, &req).await }
+        },
+        |resp| Some((resp.usage.prompt_tokens, 0)),
+    )
+    .await?;
+
+    Ok((StatusCode::OK, Json(response)).into_response())
 }
 
 async fn anthropic_messages_handler(
@@ -232,15 +359,49 @@ async fn anthropic_messages_handler(
 async fn execute_chat_completion(
     state: &AppState,
     headers: &HeaderMap,
-    mut request: ChatCompletionRequest,
+    request: ChatCompletionRequest,
 ) -> Result<ProviderOutcome, GatewayError> {
+    let requested_model = request.model.clone();
+    execute_with_failover(
+        state,
+        headers,
+        &requested_model,
+        |candidate, api_key| {
+            let mut req = request.clone();
+            req.model = candidate.model.clone();
+            let candidate = candidate.clone();
+            let api_key = api_key.to_string();
+            async move { dispatch_provider_request(state, &candidate, &api_key, &req).await }
+        },
+        |outcome| match outcome {
+            ProviderOutcome::Json(resp) => resp
+                .usage
+                .as_ref()
+                .map(|u| (u.prompt_tokens as u64, u.completion_tokens as u64)),
+            ProviderOutcome::Stream(_) => None,
+        },
+    )
+    .await
+}
+
+async fn execute_with_failover<T, F, Fut, U>(
+    state: &AppState,
+    headers: &HeaderMap,
+    requested_model: &str,
+    mut dispatch: F,
+    extract_usage: U,
+) -> Result<T, GatewayError>
+where
+    F: FnMut(&ProviderCandidate, &str) -> Fut,
+    Fut: std::future::Future<Output = Result<T, GatewayError>>,
+    U: FnOnce(&T) -> Option<(u64, u64)>,
+{
     let started_at = Instant::now();
     let snapshot = state.config.snapshot();
-    let requested_model = request.model.clone();
     let virtual_key = match authorize_virtual_key(
         headers,
         snapshot.auth.require_virtual_key,
-        &requested_model,
+        requested_model,
         &state.store,
         &state.rate_limiter,
     )
@@ -250,19 +411,19 @@ async fn execute_chat_completion(
         Err(err) => {
             state.metrics.record_request(
                 "gateway",
-                &requested_model,
+                requested_model,
                 err.status_code().as_u16(),
                 started_at.elapsed(),
             );
             return Err(err);
         }
     };
-    let candidates = match resolve_targets(&snapshot, &requested_model) {
+    let candidates = match resolve_targets(&snapshot, requested_model) {
         Ok(candidates) => candidates,
         Err(err) => {
             state.metrics.record_request(
                 "gateway",
-                &requested_model,
+                requested_model,
                 err.status_code().as_u16(),
                 started_at.elapsed(),
             );
@@ -283,7 +444,6 @@ async fn execute_chat_completion(
         let Some(provider_cfg) = snapshot.providers.get(&candidate.provider_name) else {
             continue;
         };
-        request.model = candidate.model.clone();
         last_provider = Some(candidate.provider_name.clone());
         last_model = Some(candidate.model.clone());
         let mut tried_keys = Vec::new();
@@ -302,7 +462,7 @@ async fn execute_chat_completion(
             attempts += 1;
             let api_key = &provider_cfg.keys[key_idx].value;
 
-            match dispatch_provider_request(state, candidate, api_key, &request).await {
+            match dispatch(candidate, api_key).await {
                 Ok(outcome) => {
                     state.metrics.record_request(
                         &candidate.provider_name,
@@ -310,30 +470,34 @@ async fn execute_chat_completion(
                         StatusCode::OK.as_u16(),
                         started_at.elapsed(),
                     );
-                    if let ProviderOutcome::Json(ref resp) = outcome {
-                        if let Some(ref usage) = resp.usage {
-                            state.metrics.record_tokens(
-                                &candidate.provider_name,
-                                &candidate.model,
-                                usage.prompt_tokens as u64,
-                                usage.completion_tokens as u64,
+                    if let Some((prompt_tokens, completion_tokens)) = extract_usage(&outcome) {
+                        state.metrics.record_tokens(
+                            &candidate.provider_name,
+                            &candidate.model,
+                            prompt_tokens,
+                            completion_tokens,
+                        );
+                        if let Some(vk) = &virtual_key {
+                            let total_tokens = prompt_tokens.saturating_add(completion_tokens);
+                            state.rate_limiter.record_tokens(
+                                &vk.id,
+                                total_tokens,
+                                Instant::now(),
                             );
-                            if let Some(vk) = &virtual_key {
-                                let tokens = usage.total_tokens as u64;
-                                state
-                                    .rate_limiter
-                                    .record_tokens(&vk.id, tokens, Instant::now());
-                                if let Err(err) = state
-                                    .store
-                                    .record_usage(&vk.id, tokens as i64, estimate_spend_usd(tokens))
-                                    .await
-                                {
-                                    tracing::warn!(
-                                        key_id = %vk.id,
-                                        error = %err,
-                                        "failed to persist virtual key token usage"
-                                    );
-                                }
+                            if let Err(err) = state
+                                .store
+                                .record_usage(
+                                    &vk.id,
+                                    total_tokens as i64,
+                                    estimate_spend_usd(total_tokens),
+                                )
+                                .await
+                            {
+                                tracing::warn!(
+                                    key_id = %vk.id,
+                                    error = %err,
+                                    "failed to persist virtual key token usage"
+                                );
                             }
                         }
                     }
@@ -375,10 +539,10 @@ async fn execute_chat_completion(
         }
     }
 
-    let err = last_error.unwrap_or(GatewayError::NoProviderAvailable(requested_model.clone()));
+    let err = last_error.unwrap_or_else(|| GatewayError::NoProviderAvailable(requested_model.to_string()));
     state.metrics.record_request(
         last_provider.as_deref().unwrap_or("gateway"),
-        last_model.as_deref().unwrap_or(&requested_model),
+        last_model.as_deref().unwrap_or(requested_model),
         err.status_code().as_u16(),
         started_at.elapsed(),
     );
@@ -523,6 +687,32 @@ async fn dispatch_provider_request(
     };
 
     Ok(ProviderOutcome::Json(response))
+}
+
+async fn dispatch_embedding_request(
+    state: &AppState,
+    candidate: &ProviderCandidate,
+    api_key: &str,
+    request: &EmbeddingRequest,
+) -> Result<EmbeddingResponse, GatewayError> {
+    match candidate.provider_kind {
+        ProviderKind::OpenAi | ProviderKind::Custom => {
+            state
+                .openai
+                .embeddings(Some(&candidate.base_url), api_key, request)
+                .await
+        }
+        ProviderKind::Gemini => {
+            state
+                .gemini
+                .embeddings(&candidate.base_url, api_key, request)
+                .await
+        }
+        ProviderKind::Anthropic => Err(GatewayError::BadRequest(format!(
+            "provider '{}' (anthropic) does not support embeddings",
+            candidate.provider_name
+        ))),
+    }
 }
 
 fn sse_response<S>(stream: S) -> Response
