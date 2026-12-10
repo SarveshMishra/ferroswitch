@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
@@ -209,12 +209,23 @@ impl GatewayConfig {
     /// Loads configuration from an explicit path, `FERROSWITCH_CONFIG`, or defaults,
     /// applying `FERROSWITCH_ADDR` if set.
     pub fn load(path: Option<&Path>) -> Result<Self, GatewayError> {
-        let mut config = match path {
+        Self::load_with_source(path).map(|(config, _)| config)
+    }
+
+    /// Loads configuration and returns the resolved source file path, if any.
+    pub fn load_with_source(path: Option<&Path>) -> Result<(Self, Option<PathBuf>), GatewayError> {
+        let source_path = match path {
+            Some(p) => Some(p.to_path_buf()),
+            None => std::env::var("FERROSWITCH_CONFIG")
+                .ok()
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from),
+        };
+
+        let mut config = match &source_path {
             Some(p) => Self::from_file(p)?,
-            None => match std::env::var("FERROSWITCH_CONFIG") {
-                Ok(env_path) if !env_path.trim().is_empty() => Self::from_file(env_path)?,
-                _ => Self::default(),
-            },
+            None => Self::default(),
         };
 
         if let Ok(addr) = std::env::var("FERROSWITCH_ADDR") {
@@ -224,7 +235,7 @@ impl GatewayConfig {
         }
 
         config.validate()?;
-        Ok(config)
+        Ok((config, source_path))
     }
 
     fn expand_with(&mut self, lookup: &impl Fn(&str) -> Option<String>) -> Result<(), GatewayError> {
@@ -330,14 +341,26 @@ impl GatewayConfig {
 #[derive(Clone, Debug)]
 pub struct ConfigStore {
     inner: Arc<ArcSwap<GatewayConfig>>,
+    source_path: Option<PathBuf>,
 }
 
 impl ConfigStore {
     /// Creates a new [`ConfigStore`] initialized with `config`.
     pub fn new(config: GatewayConfig) -> Self {
+        Self::with_source_path(config, None)
+    }
+
+    /// Creates a new [`ConfigStore`] initialized with `config` and an optional source file path.
+    pub fn with_source_path(config: GatewayConfig, source_path: Option<PathBuf>) -> Self {
         Self {
             inner: Arc::new(ArcSwap::from_pointee(config)),
+            source_path,
         }
+    }
+
+    /// Returns the source file path associated with this store, if any.
+    pub fn source_path(&self) -> Option<&Path> {
+        self.source_path.as_deref()
     }
 
     /// Returns a cloned [`Arc`] snapshot of the current configuration.
@@ -360,8 +383,25 @@ impl ConfigStore {
 
     /// Reads, validates, and atomically swaps in configuration from a TOML file.
     pub fn reload_from_file(&self, path: impl AsRef<Path>) -> Result<Arc<GatewayConfig>, GatewayError> {
-        let next = GatewayConfig::from_file(path)?;
+        let next = GatewayConfig::load(Some(path.as_ref()))?;
         Ok(self.store(next))
+    }
+
+    /// Reloads configuration from the configured source file path or `FERROSWITCH_CONFIG`.
+    pub fn reload(&self) -> Result<Arc<GatewayConfig>, GatewayError> {
+        let env_path = std::env::var("FERROSWITCH_CONFIG")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from);
+        let path = self.source_path.as_deref().or(env_path.as_deref());
+        let Some(path) = path else {
+            return Err(GatewayError::BadRequest(
+                "cannot reload configuration: no config file path or FERROSWITCH_CONFIG is set"
+                    .to_string(),
+            ));
+        };
+        self.reload_from_file(path)
     }
 }
 
