@@ -9,7 +9,10 @@ use reqwest::Client;
 
 use crate::{
     error::GatewayError,
-    schema::{ChatCompletionRequest, ChatCompletionResponse, OpenAiErrorBody, OpenAiErrorResponse},
+    schema::{
+        ChatCompletionRequest, ChatCompletionResponse, EmbeddingRequest, EmbeddingResponse,
+        OpenAiErrorBody, OpenAiErrorResponse,
+    },
 };
 
 /// Default base URL for the OpenAI API.
@@ -53,9 +56,8 @@ impl OpenAiProvider {
         api_key: &str,
         request: &ChatCompletionRequest,
     ) -> Result<ChatCompletionResponse, GatewayError> {
-        let response = self
-            .send_chat_completions(base_url, api_key, request)
-            .await?;
+        let url = endpoint_url(base_url, "/chat/completions");
+        let response = self.post_json(&url, api_key, request).await?;
         let parsed = response.json::<ChatCompletionResponse>().await?;
         Ok(parsed)
     }
@@ -68,25 +70,35 @@ impl OpenAiProvider {
         api_key: &str,
         request: &ChatCompletionRequest,
     ) -> Result<impl Stream<Item = Result<Bytes, GatewayError>> + Send + 'static, GatewayError> {
-        let response = self
-            .send_chat_completions(base_url, api_key, request)
-            .await?;
+        let url = endpoint_url(base_url, "/chat/completions");
+        let response = self.post_json(&url, api_key, request).await?;
         Ok(response.bytes_stream().map_err(GatewayError::from))
     }
 
-    async fn send_chat_completions(
+    /// Sends a `POST /embeddings` request to OpenAI or an OpenAI-compatible provider.
+    pub async fn embeddings(
         &self,
         base_url: Option<&str>,
         api_key: &str,
-        request: &ChatCompletionRequest,
-    ) -> Result<reqwest::Response, GatewayError> {
-        let url = chat_completions_url(base_url);
+        request: &EmbeddingRequest,
+    ) -> Result<EmbeddingResponse, GatewayError> {
+        let url = endpoint_url(base_url, "/embeddings");
+        let response = self.post_json(&url, api_key, request).await?;
+        let parsed = response.json::<EmbeddingResponse>().await?;
+        Ok(parsed)
+    }
 
+    async fn post_json<T: serde::Serialize>(
+        &self,
+        url: &str,
+        api_key: &str,
+        body: &T,
+    ) -> Result<reqwest::Response, GatewayError> {
         let response = self
             .client
-            .post(&url)
+            .post(url)
             .bearer_auth(api_key)
-            .json(request)
+            .json(body)
             .send()
             .await?;
 
@@ -120,14 +132,14 @@ impl OpenAiProvider {
     }
 }
 
-fn chat_completions_url(base_url: Option<&str>) -> String {
+fn endpoint_url(base_url: Option<&str>, suffix: &str) -> String {
     let base = base_url
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .unwrap_or(DEFAULT_OPENAI_BASE_URL)
         .trim_end_matches('/');
 
-    format!("{base}/chat/completions")
+    format!("{base}{suffix}")
 }
 
 #[cfg(test)]
@@ -135,18 +147,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builds_chat_completions_url() {
+    fn builds_openai_endpoint_urls() {
         assert_eq!(
-            chat_completions_url(None),
+            endpoint_url(None, "/chat/completions"),
             "https://api.openai.com/v1/chat/completions"
         );
         assert_eq!(
-            chat_completions_url(Some("https://example.test/v1/")),
+            endpoint_url(Some("https://example.test/v1/"), "/chat/completions"),
             "https://example.test/v1/chat/completions"
         );
         assert_eq!(
-            chat_completions_url(Some("  ")),
-            "https://api.openai.com/v1/chat/completions"
+            endpoint_url(Some("  "), "/embeddings"),
+            "https://api.openai.com/v1/embeddings"
         );
     }
 }

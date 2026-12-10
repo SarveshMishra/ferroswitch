@@ -63,3 +63,26 @@ weight = 100
 export ANTHROPIC_BASE_URL="http://localhost:8080"
 export ANTHROPIC_API_KEY="fs-vk-your-virtual-key"
 ```
+
+## Models Discovery (`GET /v1/models`)
+
+`ferroswitch` implements OpenAI-compatible `GET /v1/models` and `GET /v1/models/:model` endpoints, returning all models configured across enabled providers (filtered by the caller's virtual key `allowed_models` allowlist when present).
+
+```bash
+curl http://localhost:8080/v1/models \
+  -H "Authorization: Bearer fs-vk-your-virtual-key"
+```
+
+## Embeddings (`POST /v1/embeddings`)
+
+`POST /v1/embeddings` routes vector embedding requests across OpenAI-compatible upstreams (`/v1/embeddings`) and Google Gemini (`embedContent` / `batchEmbedContents` with optional `dimensions`), sharing the same weighted key failover, virtual key budgets, and Prometheus metrics:
+
+```bash
+curl http://localhost:8080/v1/embeddings \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer fs-vk-your-virtual-key" \
+  -d '{
+    "model": "openai/text-embedding-3-small",
+    "input": "Fast Rust AI gateway"
+  }'
+```

@@ -13,9 +13,10 @@ use crate::{
     error::GatewayError,
     schema::{
         ChatChoice, ChatChunkChoice, ChatCompletionChunk, ChatCompletionRequest,
-        ChatCompletionResponse, ChatDelta, ChatMessage, ContentPart, FunctionCall,
-        FunctionCallDelta, MessageContent, OpenAiErrorBody, OpenAiErrorResponse,
-        ResponseFormat, Role, StopSequence, ToolCall, ToolCallDelta, ToolChoice, Usage,
+        ChatCompletionResponse, ChatDelta, ChatMessage, ContentPart, EmbeddingData,
+        EmbeddingInput, EmbeddingRequest, EmbeddingResponse, EmbeddingUsage, FunctionCall,
+        FunctionCallDelta, MessageContent, OpenAiErrorBody, OpenAiErrorResponse, ResponseFormat,
+        Role, StopSequence, ToolCall, ToolCallDelta, ToolChoice, Usage,
     },
 };
 
@@ -127,6 +128,91 @@ impl GeminiProvider {
         }))
     }
 
+    /// Sends an embeddings request translated to Gemini `embedContent` or `batchEmbedContents`.
+    pub async fn embeddings(
+        &self,
+        base_url: &str,
+        api_key: &str,
+        request: &EmbeddingRequest,
+    ) -> Result<EmbeddingResponse, GatewayError> {
+        let trimmed = base_url.trim_end_matches('/');
+        let model_path = format!("models/{}", request.model);
+
+        match &request.input {
+            EmbeddingInput::String(text) => {
+                let url = format!("{trimmed}/models/{}:embedContent", request.model);
+                let payload = GeminiEmbedRequest {
+                    model: model_path,
+                    content: GeminiEmbedContent {
+                        parts: vec![GeminiEmbedPart { text: text.clone() }],
+                    },
+                    output_dimensionality: request.dimensions,
+                };
+                let resp: GeminiEmbedResponse = self
+                    .post_gemini_json(&url, api_key, &payload)
+                    .await?
+                    .json()
+                    .await?;
+                Ok(EmbeddingResponse {
+                    object: "list".to_string(),
+                    data: vec![EmbeddingData {
+                        object: "embedding".to_string(),
+                        index: 0,
+                        embedding: serde_json::json!(resp.embedding.values),
+                    }],
+                    model: request.model.clone(),
+                    usage: EmbeddingUsage::default(),
+                })
+            }
+            EmbeddingInput::Array(items) => {
+                if items.is_empty() {
+                    return Err(GatewayError::BadRequest(
+                        "embedding input array must not be empty".to_string(),
+                    ));
+                }
+                let url = format!("{trimmed}/models/{}:batchEmbedContents", request.model);
+                let payload = GeminiBatchEmbedRequest {
+                    requests: items
+                        .iter()
+                        .map(|text| GeminiEmbedRequest {
+                            model: model_path.clone(),
+                            content: GeminiEmbedContent {
+                                parts: vec![GeminiEmbedPart { text: text.clone() }],
+                            },
+                            output_dimensionality: request.dimensions,
+                        })
+                        .collect(),
+                };
+                let resp: GeminiBatchEmbedResponse = self
+                    .post_gemini_json(&url, api_key, &payload)
+                    .await?
+                    .json()
+                    .await?;
+                let data = resp
+                    .embeddings
+                    .into_iter()
+                    .enumerate()
+                    .map(|(idx, emb)| EmbeddingData {
+                        object: "embedding".to_string(),
+                        index: idx as u32,
+                        embedding: serde_json::json!(emb.values),
+                    })
+                    .collect();
+                Ok(EmbeddingResponse {
+                    object: "list".to_string(),
+                    data,
+                    model: request.model.clone(),
+                    usage: EmbeddingUsage::default(),
+                })
+            }
+            EmbeddingInput::Tokens(_) | EmbeddingInput::TokenArrays(_) => {
+                Err(GatewayError::BadRequest(
+                    "Gemini embeddings require string or string array input".to_string(),
+                ))
+            }
+        }
+    }
+
     async fn send_generate_content(
         &self,
         base_url: &str,
@@ -142,7 +228,15 @@ impl GeminiProvider {
             "generateContent"
         };
         let url = format!("{trimmed}/models/{model}:{action}");
+        self.post_gemini_json(&url, api_key, payload).await
+    }
 
+    async fn post_gemini_json<T: Serialize>(
+        &self,
+        url: &str,
+        api_key: &str,
+        payload: &T,
+    ) -> Result<reqwest::Response, GatewayError> {
         let response = self
             .client
             .post(url)
@@ -159,6 +253,45 @@ impl GeminiProvider {
 
         Ok(response)
     }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GeminiEmbedRequest {
+    model: String,
+    content: GeminiEmbedContent,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_dimensionality: Option<u32>,
+}
+
+#[derive(Debug, Serialize)]
+struct GeminiBatchEmbedRequest {
+    requests: Vec<GeminiEmbedRequest>,
+}
+
+#[derive(Debug, Serialize)]
+struct GeminiEmbedContent {
+    parts: Vec<GeminiEmbedPart>,
+}
+
+#[derive(Debug, Serialize)]
+struct GeminiEmbedPart {
+    text: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct GeminiEmbedResponse {
+    embedding: GeminiEmbeddingValues,
+}
+
+#[derive(Debug, Deserialize)]
+struct GeminiBatchEmbedResponse {
+    embeddings: Vec<GeminiEmbeddingValues>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GeminiEmbeddingValues {
+    values: Vec<f64>,
 }
 
 struct GeminiStreamState<S> {
