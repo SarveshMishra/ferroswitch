@@ -38,6 +38,7 @@ fn state_with_openai(base_url: String, api_key: &str) -> AppState {
         config: config_with_openai(base_url, api_key),
         openai: OpenAiProvider::with_client(client),
         anthropic: AnthropicProvider::new(),
+        gemini: ferroswitch::providers::gemini::GeminiProvider::new(),
         key_pool: ferroswitch::providers::routing::KeyPool::new(),
         store: ferroswitch::store::VirtualKeyStore::in_memory_lazy(),
         rate_limiter: ferroswitch::auth::RateLimiter::new(),

@@ -86,6 +86,7 @@ async fn metrics_endpoint_exposes_requests_latency_and_tokens() {
         }),
         openai: OpenAiProvider::with_client(client),
         anthropic: AnthropicProvider::new(),
+        gemini: ferroswitch::providers::gemini::GeminiProvider::new(),
         key_pool: KeyPool::new(),
         store: VirtualKeyStore::in_memory_lazy(),
         rate_limiter: RateLimiter::new(),

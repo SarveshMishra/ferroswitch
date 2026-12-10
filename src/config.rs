@@ -106,6 +106,7 @@ pub enum ProviderKind {
     #[default]
     OpenAi,
     Anthropic,
+    Gemini,
     Custom,
 }
 

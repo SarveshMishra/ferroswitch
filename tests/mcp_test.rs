@@ -45,6 +45,7 @@ fn test_state(mcp_servers: BTreeMap<String, McpServerConfig>) -> AppState {
         config: ConfigStore::new(config),
         openai: OpenAiProvider::with_client(client.clone()),
         anthropic: AnthropicProvider::with_client(client.clone()),
+        gemini: ferroswitch::providers::gemini::GeminiProvider::with_client(client.clone()),
         key_pool: KeyPool::new(),
         store: VirtualKeyStore::in_memory_lazy(),
         rate_limiter: RateLimiter::new(),
