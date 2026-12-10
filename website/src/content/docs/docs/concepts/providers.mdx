@@ -54,3 +54,12 @@ id = "gemini-main"
 value = "env:GEMINI_API_KEY"
 weight = 100
 ```
+
+## Native Anthropic `/v1/messages` Endpoint
+
+`ferroswitch` also exposes a native Anthropic Messages API endpoint at `POST /v1/messages`, allowing Anthropic SDKs and tools like Claude Code to route directly through the gateway with virtual key auth (`x-api-key` or `Authorization: Bearer`), weighted failover, and cross-provider routing (including to OpenAI or Gemini models):
+
+```bash
+export ANTHROPIC_BASE_URL="http://localhost:8080"
+export ANTHROPIC_API_KEY="fs-vk-your-virtual-key"
+```

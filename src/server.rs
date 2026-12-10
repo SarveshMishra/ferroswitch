@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
+use std::pin::Pin;
 use std::time::{Duration, Instant};
 
 use axum::{
@@ -10,6 +11,8 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use bytes::Bytes;
+use futures_util::Stream;
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
@@ -20,14 +23,17 @@ use crate::{
     error::GatewayError,
     mcp::{ExecuteToolRequest, JsonRpcRequest, McpGateway},
     providers::{
-        anthropic::AnthropicProvider,
+        anthropic::{
+            from_anthropic_request, to_anthropic_response, translate_openai_sse_to_anthropic,
+            AnthropicProvider, NativeAnthropicRequest,
+        },
         gemini::GeminiProvider,
         openai::OpenAiProvider,
         resolve_targets,
         routing::{is_retryable_error, KeyPool},
         ProviderCandidate,
     },
-    schema::{ChatCompletionRequest, Usage},
+    schema::{ChatCompletionRequest, ChatCompletionResponse},
     store::{CreateVirtualKeyRequest, UpdateVirtualKeyRequest, VirtualKeyStore},
     telemetry::MetricsRegistry,
 };
@@ -86,6 +92,7 @@ pub fn build_router_with_state(state: AppState) -> Router {
         .route("/health", get(health_handler))
         .route("/metrics", get(metrics_handler))
         .route("/v1/chat/completions", post(chat_completions_handler))
+        .route("/v1/messages", post(anthropic_messages_handler))
         .route("/mcp", post(mcp_json_rpc_handler))
         .route("/v1/mcp/tool/execute", post(mcp_execute_tool_handler))
         .route("/admin/keys", post(create_key_handler).get(list_keys_handler))
@@ -190,16 +197,48 @@ async fn delete_key_handler(
     Ok(StatusCode::NO_CONTENT)
 }
 
+enum ProviderOutcome {
+    Json(ChatCompletionResponse),
+    Stream(Pin<Box<dyn Stream<Item = Result<Bytes, GatewayError>> + Send>>),
+}
+
 async fn chat_completions_handler(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Json(mut request): Json<ChatCompletionRequest>,
+    Json(request): Json<ChatCompletionRequest>,
 ) -> Result<Response, GatewayError> {
+    match execute_chat_completion(&state, &headers, request).await? {
+        ProviderOutcome::Json(response) => Ok(Json(response).into_response()),
+        ProviderOutcome::Stream(stream) => Ok(sse_response(stream)),
+    }
+}
+
+async fn anthropic_messages_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<NativeAnthropicRequest>,
+) -> Result<Response, GatewayError> {
+    let fallback_model = request.model.clone();
+    let chat_request = from_anthropic_request(&request);
+    match execute_chat_completion(&state, &headers, chat_request).await? {
+        ProviderOutcome::Json(response) => Ok(Json(to_anthropic_response(response)).into_response()),
+        ProviderOutcome::Stream(stream) => Ok(sse_response(translate_openai_sse_to_anthropic(
+            stream,
+            fallback_model,
+        ))),
+    }
+}
+
+async fn execute_chat_completion(
+    state: &AppState,
+    headers: &HeaderMap,
+    mut request: ChatCompletionRequest,
+) -> Result<ProviderOutcome, GatewayError> {
     let started_at = Instant::now();
     let snapshot = state.config.snapshot();
     let requested_model = request.model.clone();
     let virtual_key = match authorize_virtual_key(
-        &headers,
+        headers,
         snapshot.auth.require_virtual_key,
         &requested_model,
         &state.store,
@@ -263,41 +302,42 @@ async fn chat_completions_handler(
             attempts += 1;
             let api_key = &provider_cfg.keys[key_idx].value;
 
-            match dispatch_provider_request(&state, candidate, api_key, &request).await {
-                Ok((response, usage)) => {
-                    let status = response.status().as_u16();
+            match dispatch_provider_request(state, candidate, api_key, &request).await {
+                Ok(outcome) => {
                     state.metrics.record_request(
                         &candidate.provider_name,
                         &candidate.model,
-                        status,
+                        StatusCode::OK.as_u16(),
                         started_at.elapsed(),
                     );
-                    if let Some(usage) = usage {
-                        state.metrics.record_tokens(
-                            &candidate.provider_name,
-                            &candidate.model,
-                            usage.prompt_tokens as u64,
-                            usage.completion_tokens as u64,
-                        );
-                        if let Some(vk) = &virtual_key {
-                            let tokens = usage.total_tokens as u64;
-                            state
-                                .rate_limiter
-                                .record_tokens(&vk.id, tokens, Instant::now());
-                            if let Err(err) = state
-                                .store
-                                .record_usage(&vk.id, tokens as i64, estimate_spend_usd(tokens))
-                                .await
-                            {
-                                tracing::warn!(
-                                    key_id = %vk.id,
-                                    error = %err,
-                                    "failed to persist virtual key token usage"
-                                );
+                    if let ProviderOutcome::Json(ref resp) = outcome {
+                        if let Some(ref usage) = resp.usage {
+                            state.metrics.record_tokens(
+                                &candidate.provider_name,
+                                &candidate.model,
+                                usage.prompt_tokens as u64,
+                                usage.completion_tokens as u64,
+                            );
+                            if let Some(vk) = &virtual_key {
+                                let tokens = usage.total_tokens as u64;
+                                state
+                                    .rate_limiter
+                                    .record_tokens(&vk.id, tokens, Instant::now());
+                                if let Err(err) = state
+                                    .store
+                                    .record_usage(&vk.id, tokens as i64, estimate_spend_usd(tokens))
+                                    .await
+                                {
+                                    tracing::warn!(
+                                        key_id = %vk.id,
+                                        error = %err,
+                                        "failed to persist virtual key token usage"
+                                    );
+                                }
                             }
                         }
                     }
-                    return Ok(response);
+                    return Ok(outcome);
                 }
                 Err(err) => {
                     if !is_retryable_error(&err) {
@@ -434,7 +474,7 @@ async fn dispatch_provider_request(
     candidate: &ProviderCandidate,
     api_key: &str,
     request: &ChatCompletionRequest,
-) -> Result<(Response, Option<Usage>), GatewayError> {
+) -> Result<ProviderOutcome, GatewayError> {
     if request.stream == Some(true) {
         return match candidate.provider_kind {
             ProviderKind::OpenAi | ProviderKind::Custom => {
@@ -442,21 +482,21 @@ async fn dispatch_provider_request(
                     .openai
                     .chat_completions_stream(Some(&candidate.base_url), api_key, request)
                     .await?;
-                Ok((sse_response(stream), None))
+                Ok(ProviderOutcome::Stream(Box::pin(stream)))
             }
             ProviderKind::Anthropic => {
                 let stream = state
                     .anthropic
                     .chat_completions_stream(&candidate.base_url, api_key, request)
                     .await?;
-                Ok((sse_response(stream), None))
+                Ok(ProviderOutcome::Stream(Box::pin(stream)))
             }
             ProviderKind::Gemini => {
                 let stream = state
                     .gemini
                     .chat_completions_stream(&candidate.base_url, api_key, request)
                     .await?;
-                Ok((sse_response(stream), None))
+                Ok(ProviderOutcome::Stream(Box::pin(stream)))
             }
         };
     }
@@ -482,8 +522,7 @@ async fn dispatch_provider_request(
         }
     };
 
-    let usage = response.usage.clone();
-    Ok((Json(response).into_response(), usage))
+    Ok(ProviderOutcome::Json(response))
 }
 
 fn sse_response<S>(stream: S) -> Response
