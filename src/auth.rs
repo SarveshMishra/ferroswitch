@@ -126,6 +126,26 @@ pub fn extract_bearer_token(headers: &HeaderMap) -> Result<Option<&str>, Gateway
     Ok(Some(trimmed))
 }
 
+/// Extracts a virtual API key from `Authorization: Bearer <token>` or `x-api-key`.
+pub fn extract_api_token(headers: &HeaderMap) -> Result<Option<&str>, GatewayError> {
+    if let Some(bearer) = extract_bearer_token(headers)? {
+        return Ok(Some(bearer));
+    }
+    let Some(raw) = headers.get("x-api-key") else {
+        return Ok(None);
+    };
+    let value = raw
+        .to_str()
+        .map_err(|_| GatewayError::Unauthorized("invalid x-api-key header encoding".to_string()))?;
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Err(GatewayError::Unauthorized(
+            "x-api-key header must not be empty".to_string(),
+        ));
+    }
+    Ok(Some(trimmed))
+}
+
 /// Validates admin access when `admin_token` is configured.
 pub fn authorize_admin(
     headers: &HeaderMap,
@@ -152,11 +172,11 @@ pub async fn authorize_virtual_key(
     store: &VirtualKeyStore,
     rate_limiter: &RateLimiter,
 ) -> Result<Option<VirtualKey>, GatewayError> {
-    let token = extract_bearer_token(headers)?;
+    let token = extract_api_token(headers)?;
     let Some(raw_token) = token else {
         if require_virtual_key {
             return Err(GatewayError::Unauthorized(
-                "missing Authorization Bearer virtual key".to_string(),
+                "missing Authorization Bearer or x-api-key virtual key".to_string(),
             ));
         }
         return Ok(None);

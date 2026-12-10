@@ -17,8 +17,9 @@ use crate::{
     schema::{
         ChatChoice, ChatChunkChoice, ChatCompletionChunk, ChatCompletionRequest,
         ChatCompletionResponse, ChatDelta, ChatMessage, ContentPart, FunctionCall,
-        FunctionCallDelta, MessageContent, OpenAiErrorBody, OpenAiErrorResponse,
-        PromptTokensDetails, Role, StopSequence, ToolCall, ToolCallDelta, ToolChoice, Usage,
+        FunctionCallDelta, FunctionDefinition, ImageUrl, MessageContent, OpenAiErrorBody,
+        OpenAiErrorResponse, PromptTokensDetails, Role, StopSequence, Tool, ToolCall,
+        ToolCallDelta, ToolChoice, Usage,
     },
 };
 
@@ -1005,6 +1006,680 @@ struct AnthropicStreamMessageDelta {
 struct AnthropicStreamUsageDelta {
     #[serde(default)]
     output_tokens: u32,
+}
+
+/// Incoming native Anthropic `/v1/messages` request payload.
+#[derive(Debug, Clone, Deserialize)]
+pub struct NativeAnthropicRequest {
+    pub model: String,
+    pub max_tokens: u32,
+    pub messages: Vec<NativeAnthropicMessage>,
+    #[serde(default)]
+    pub system: Option<NativeAnthropicSystem>,
+    #[serde(default)]
+    pub temperature: Option<f64>,
+    #[serde(default)]
+    pub top_p: Option<f64>,
+    #[serde(default)]
+    pub stop_sequences: Option<Vec<String>>,
+    #[serde(default)]
+    pub stream: Option<bool>,
+    #[serde(default)]
+    pub tools: Option<Vec<AnthropicTool>>,
+    #[serde(default)]
+    pub tool_choice: Option<NativeAnthropicToolChoice>,
+}
+
+/// Anthropic `system` prompt supporting either a string or a list of text blocks.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum NativeAnthropicSystem {
+    Text(String),
+    Blocks(Vec<NativeAnthropicTextBlock>),
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct NativeAnthropicTextBlock {
+    #[serde(default)]
+    pub text: String,
+}
+
+/// Incoming message in a native Anthropic `/v1/messages` request.
+#[derive(Debug, Clone, Deserialize)]
+pub struct NativeAnthropicMessage {
+    pub role: String,
+    pub content: NativeAnthropicContent,
+}
+
+/// Content in an incoming Anthropic message: either a plain string or typed blocks.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum NativeAnthropicContent {
+    Text(String),
+    Blocks(Vec<NativeAnthropicBlock>),
+}
+
+/// Content block in an incoming Anthropic message.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum NativeAnthropicBlock {
+    Text {
+        text: String,
+    },
+    Image {
+        source: AnthropicImageSource,
+    },
+    ToolUse {
+        id: String,
+        name: String,
+        input: Value,
+    },
+    ToolResult {
+        tool_use_id: String,
+        #[serde(default)]
+        content: Option<NativeAnthropicToolResultContent>,
+    },
+    #[serde(other)]
+    Other,
+}
+
+/// Tool result content: either a string or an array of text blocks.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum NativeAnthropicToolResultContent {
+    Text(String),
+    Blocks(Vec<NativeAnthropicTextBlock>),
+}
+
+/// Incoming Anthropic `tool_choice` specification (supports `none` in addition to `auto`/`any`/`tool`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum NativeAnthropicToolChoice {
+    Auto,
+    Any,
+    None,
+    Tool { name: String },
+}
+
+/// Outgoing native Anthropic `/v1/messages` response payload.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct NativeAnthropicResponse {
+    pub id: String,
+    pub r#type: &'static str,
+    pub role: &'static str,
+    pub model: String,
+    pub content: Vec<AnthropicResponseBlock>,
+    pub stop_reason: Option<String>,
+    pub stop_sequence: Option<String>,
+    pub usage: AnthropicUsage,
+}
+
+fn image_source_to_url(source: &AnthropicImageSource) -> String {
+    match source {
+        AnthropicImageSource::Base64 { media_type, data } => {
+            format!("data:{media_type};base64,{data}")
+        }
+        AnthropicImageSource::Url { url } => url.clone(),
+    }
+}
+
+/// Converts a native Anthropic `/v1/messages` request into an OpenAI [`ChatCompletionRequest`].
+pub fn from_anthropic_request(req: &NativeAnthropicRequest) -> ChatCompletionRequest {
+    let mut messages = Vec::new();
+
+    if let Some(system) = &req.system {
+        let sys_text = match system {
+            NativeAnthropicSystem::Text(s) => s.clone(),
+            NativeAnthropicSystem::Blocks(blocks) => blocks
+                .iter()
+                .map(|b| b.text.as_str())
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n\n"),
+        };
+        if !sys_text.is_empty() {
+            messages.push(ChatMessage {
+                role: Role::System,
+                content: Some(MessageContent::Text(sys_text)),
+                name: None,
+                tool_calls: None,
+                tool_call_id: None,
+                reasoning_content: None,
+            });
+        }
+    }
+
+    for msg in &req.messages {
+        let role = match msg.role.as_str() {
+            "assistant" => Role::Assistant,
+            _ => Role::User,
+        };
+
+        match &msg.content {
+            NativeAnthropicContent::Text(text) => {
+                messages.push(ChatMessage {
+                    role,
+                    content: Some(MessageContent::Text(text.clone())),
+                    name: None,
+                    tool_calls: None,
+                    tool_call_id: None,
+                    reasoning_content: None,
+                });
+            }
+            NativeAnthropicContent::Blocks(blocks) => {
+                if role == Role::Assistant {
+                    let mut text_parts = Vec::new();
+                    let mut tool_calls = Vec::new();
+                    for block in blocks {
+                        match block {
+                            NativeAnthropicBlock::Text { text } if !text.is_empty() => {
+                                text_parts.push(text.clone());
+                            }
+                            NativeAnthropicBlock::ToolUse { id, name, input } => {
+                                tool_calls.push(ToolCall {
+                                    id: id.clone(),
+                                    r#type: "function".to_string(),
+                                    function: FunctionCall {
+                                        name: name.clone(),
+                                        arguments: input.to_string(),
+                                    },
+                                });
+                            }
+                            _ => {}
+                        }
+                    }
+                    messages.push(ChatMessage {
+                        role: Role::Assistant,
+                        content: if text_parts.is_empty() {
+                            None
+                        } else {
+                            Some(MessageContent::Text(text_parts.join("\n")))
+                        },
+                        name: None,
+                        tool_calls: if tool_calls.is_empty() {
+                            None
+                        } else {
+                            Some(tool_calls)
+                        },
+                        tool_call_id: None,
+                        reasoning_content: None,
+                    });
+                } else {
+                    let mut user_parts = Vec::new();
+                    for block in blocks {
+                        match block {
+                            NativeAnthropicBlock::Text { text } => {
+                                user_parts.push(ContentPart::Text { text: text.clone() });
+                            }
+                            NativeAnthropicBlock::Image { source } => {
+                                user_parts.push(ContentPart::ImageUrl {
+                                    image_url: ImageUrl {
+                                        url: image_source_to_url(source),
+                                        detail: None,
+                                    },
+                                });
+                            }
+                            NativeAnthropicBlock::ToolResult {
+                                tool_use_id,
+                                content,
+                            } => {
+                                if !user_parts.is_empty() {
+                                    messages.push(ChatMessage {
+                                        role: Role::User,
+                                        content: Some(MessageContent::Parts(std::mem::take(
+                                            &mut user_parts,
+                                        ))),
+                                        name: None,
+                                        tool_calls: None,
+                                        tool_call_id: None,
+                                        reasoning_content: None,
+                                    });
+                                }
+                                let result_text = match content {
+                                    Some(NativeAnthropicToolResultContent::Text(s)) => s.clone(),
+                                    Some(NativeAnthropicToolResultContent::Blocks(bs)) => bs
+                                        .iter()
+                                        .map(|b| b.text.as_str())
+                                        .collect::<Vec<_>>()
+                                        .join("\n"),
+                                    None => String::new(),
+                                };
+                                messages.push(ChatMessage {
+                                    role: Role::Tool,
+                                    content: Some(MessageContent::Text(result_text)),
+                                    name: None,
+                                    tool_calls: None,
+                                    tool_call_id: Some(tool_use_id.clone()),
+                                    reasoning_content: None,
+                                });
+                            }
+                            _ => {}
+                        }
+                    }
+                    if !user_parts.is_empty() {
+                        messages.push(ChatMessage {
+                            role: Role::User,
+                            content: Some(MessageContent::Parts(user_parts)),
+                            name: None,
+                            tool_calls: None,
+                            tool_call_id: None,
+                            reasoning_content: None,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    let tools = req.tools.as_ref().map(|tools| {
+        tools
+            .iter()
+            .map(|t| Tool {
+                r#type: "function".to_string(),
+                function: FunctionDefinition {
+                    name: t.name.clone(),
+                    description: t.description.clone(),
+                    parameters: Some(t.input_schema.clone()),
+                    strict: None,
+                },
+            })
+            .collect()
+    });
+
+    let tool_choice = req.tool_choice.as_ref().map(|tc| match tc {
+        NativeAnthropicToolChoice::Auto => ToolChoice::Mode("auto".to_string()),
+        NativeAnthropicToolChoice::Any => ToolChoice::Mode("required".to_string()),
+        NativeAnthropicToolChoice::None => ToolChoice::Mode("none".to_string()),
+        NativeAnthropicToolChoice::Tool { name } => ToolChoice::Specific {
+            r#type: "function".to_string(),
+            function: crate::schema::ToolChoiceFunction { name: name.clone() },
+        },
+    });
+
+    let stop = req
+        .stop_sequences
+        .as_ref()
+        .filter(|s| !s.is_empty())
+        .map(|s| StopSequence::Multiple(s.clone()));
+
+    let stream = req.stream;
+
+    ChatCompletionRequest {
+        model: req.model.clone(),
+        messages,
+        temperature: req.temperature,
+        top_p: req.top_p,
+        n: None,
+        max_tokens: Some(req.max_tokens),
+        max_completion_tokens: Some(req.max_tokens),
+        presence_penalty: None,
+        frequency_penalty: None,
+        logit_bias: None,
+        stream,
+        stream_options: if stream == Some(true) {
+            Some(crate::schema::StreamOptions {
+                include_usage: Some(true),
+            })
+        } else {
+            None
+        },
+        stop,
+        tools,
+        tool_choice,
+        parallel_tool_calls: None,
+        response_format: None,
+        user: None,
+        seed: None,
+        metadata: None,
+        extra: HashMap::new(),
+    }
+}
+
+fn reverse_stop_reason(reason: Option<&str>) -> Option<String> {
+    reason.map(|r| match r {
+        "stop" => "end_turn".to_string(),
+        "length" => "max_tokens".to_string(),
+        "tool_calls" => "tool_use".to_string(),
+        "content_filter" => "refusal".to_string(),
+        other => other.to_string(),
+    })
+}
+
+/// Converts an OpenAI [`ChatCompletionResponse`] into a native Anthropic `/v1/messages` response.
+pub fn to_anthropic_response(resp: ChatCompletionResponse) -> NativeAnthropicResponse {
+    let mut content = Vec::new();
+    let mut stop_reason = None;
+
+    if let Some(choice) = resp.choices.into_iter().next() {
+        stop_reason = reverse_stop_reason(choice.finish_reason.as_deref());
+        if let Some(reasoning) = choice.message.reasoning_content {
+            if !reasoning.is_empty() {
+                content.push(AnthropicResponseBlock::Thinking {
+                    thinking: reasoning,
+                });
+            }
+        }
+        let text = extract_plain_text(choice.message.content.as_ref());
+        if !text.is_empty() {
+            content.push(AnthropicResponseBlock::Text { text });
+        }
+        if let Some(tool_calls) = choice.message.tool_calls {
+            for tc in tool_calls {
+                let input = serde_json::from_str::<Value>(&tc.function.arguments)
+                    .unwrap_or_else(|_| Value::Object(Default::default()));
+                content.push(AnthropicResponseBlock::ToolUse {
+                    id: tc.id,
+                    name: tc.function.name,
+                    input,
+                });
+            }
+        }
+    }
+
+    let usage = resp
+        .usage
+        .map(|u| AnthropicUsage {
+            input_tokens: u.prompt_tokens,
+            output_tokens: u.completion_tokens,
+            cache_read_input_tokens: u.prompt_tokens_details.and_then(|d| d.cached_tokens),
+        })
+        .unwrap_or_default();
+
+    NativeAnthropicResponse {
+        id: resp.id,
+        r#type: "message",
+        role: "assistant",
+        model: resp.model,
+        content,
+        stop_reason,
+        stop_sequence: None,
+        usage,
+    }
+}
+
+struct OpenAiToAnthropicSseState<S> {
+    upstream: S,
+    buffer: String,
+    model: String,
+    started_message: bool,
+    open_text_block: Option<u32>,
+    tool_blocks: HashMap<u32, u32>,
+    next_block_index: u32,
+    stop_reason: Option<String>,
+    output_tokens: u32,
+    sent_stop: bool,
+    finished: bool,
+}
+
+impl<S> OpenAiToAnthropicSseState<S> {
+    fn encode_sse(event: &str, payload: &Value) -> Result<Bytes, GatewayError> {
+        let json = serde_json::to_string(payload)
+            .map_err(|err| GatewayError::Internal(format!("failed to serialize SSE payload: {err}")))?;
+        Ok(Bytes::from(format!("event: {event}\ndata: {json}\n\n")))
+    }
+
+    fn ensure_message_start(&mut self, id: &str, model: &str) -> Result<Vec<Bytes>, GatewayError> {
+        if self.started_message {
+            return Ok(Vec::new());
+        }
+        self.started_message = true;
+        if !model.is_empty() {
+            self.model = model.to_string();
+        }
+        let payload = serde_json::json!({
+            "type": "message_start",
+            "message": {
+                "id": id,
+                "type": "message",
+                "role": "assistant",
+                "content": [],
+                "model": self.model,
+                "stop_reason": Value::Null,
+                "stop_sequence": Value::Null,
+                "usage": { "input_tokens": 0, "output_tokens": 0 }
+            }
+        });
+        Ok(vec![Self::encode_sse("message_start", &payload)?])
+    }
+
+    fn close_text_block(&mut self) -> Result<Option<Bytes>, GatewayError> {
+        if let Some(idx) = self.open_text_block.take() {
+            let payload = serde_json::json!({
+                "type": "content_block_stop",
+                "index": idx
+            });
+            return Ok(Some(Self::encode_sse("content_block_stop", &payload)?));
+        }
+        Ok(None)
+    }
+
+    fn process_frame(&mut self, frame: &str) -> Result<Vec<Bytes>, GatewayError> {
+        let mut data_lines = Vec::new();
+        for line in frame.lines() {
+            let line = line.trim_end_matches('\r');
+            if let Some(rest) = line.strip_prefix("data:") {
+                data_lines.push(rest.trim_start());
+            }
+        }
+        if data_lines.is_empty() {
+            return Ok(Vec::new());
+        }
+        let data = data_lines.join("\n");
+        if data == "[DONE]" {
+            return self.finalize_stream();
+        }
+
+        let chunk: ChatCompletionChunk = match serde_json::from_str(&data) {
+            Ok(c) => c,
+            Err(_) => return Ok(Vec::new()),
+        };
+
+        let mut out = self.ensure_message_start(&chunk.id, &chunk.model)?;
+
+        if let Some(usage) = chunk.usage {
+            self.output_tokens = usage.completion_tokens;
+        }
+
+        if let Some(choice) = chunk.choices.into_iter().next() {
+            if let Some(text) = choice.delta.content {
+                if !text.is_empty() {
+                    let idx = match self.open_text_block {
+                        Some(idx) => idx,
+                        None => {
+                            let idx = self.next_block_index;
+                            self.next_block_index += 1;
+                            self.open_text_block = Some(idx);
+                            let start_payload = serde_json::json!({
+                                "type": "content_block_start",
+                                "index": idx,
+                                "content_block": { "type": "text", "text": "" }
+                            });
+                            out.push(Self::encode_sse("content_block_start", &start_payload)?);
+                            idx
+                        }
+                    };
+                    let delta_payload = serde_json::json!({
+                        "type": "content_block_delta",
+                        "index": idx,
+                        "delta": { "type": "text_delta", "text": text }
+                    });
+                    out.push(Self::encode_sse("content_block_delta", &delta_payload)?);
+                }
+            }
+
+            if let Some(tool_calls) = choice.delta.tool_calls {
+                for tc in tool_calls {
+                    if let Some(stop_frame) = self.close_text_block()? {
+                        out.push(stop_frame);
+                    }
+                    let block_idx = if let Some(&existing) = self.tool_blocks.get(&tc.index) {
+                        existing
+                    } else {
+                        let idx = self.next_block_index;
+                        self.next_block_index += 1;
+                        self.tool_blocks.insert(tc.index, idx);
+                        let id = tc.id.unwrap_or_else(|| format!("toolu_{idx}"));
+                        let name = tc
+                            .function
+                            .as_ref()
+                            .and_then(|f| f.name.clone())
+                            .unwrap_or_default();
+                        let start_payload = serde_json::json!({
+                            "type": "content_block_start",
+                            "index": idx,
+                            "content_block": {
+                                "type": "tool_use",
+                                "id": id,
+                                "name": name,
+                                "input": {}
+                            }
+                        });
+                        out.push(Self::encode_sse("content_block_start", &start_payload)?);
+                        idx
+                    };
+
+                    if let Some(args) = tc.function.and_then(|f| f.arguments) {
+                        if !args.is_empty() {
+                            let delta_payload = serde_json::json!({
+                                "type": "content_block_delta",
+                                "index": block_idx,
+                                "delta": {
+                                    "type": "input_json_delta",
+                                    "partial_json": args
+                                }
+                            });
+                            out.push(Self::encode_sse("content_block_delta", &delta_payload)?);
+                        }
+                    }
+                }
+            }
+
+            if let Some(reason) = choice.finish_reason {
+                self.stop_reason = reverse_stop_reason(Some(reason.as_str()));
+            }
+        }
+
+        Ok(out)
+    }
+
+    fn finalize_stream(&mut self) -> Result<Vec<Bytes>, GatewayError> {
+        if self.sent_stop {
+            return Ok(Vec::new());
+        }
+        self.sent_stop = true;
+        let mut out = self.ensure_message_start("msg_stream", &self.model.clone())?;
+        if let Some(stop_frame) = self.close_text_block()? {
+            out.push(stop_frame);
+        }
+        let mut tool_indices: Vec<u32> = self.tool_blocks.values().copied().collect();
+        tool_indices.sort_unstable();
+        for idx in tool_indices {
+            let payload = serde_json::json!({
+                "type": "content_block_stop",
+                "index": idx
+            });
+            out.push(Self::encode_sse("content_block_stop", &payload)?);
+        }
+        self.tool_blocks.clear();
+
+        let msg_delta = serde_json::json!({
+            "type": "message_delta",
+            "delta": {
+                "stop_reason": self.stop_reason.clone().unwrap_or_else(|| "end_turn".to_string()),
+                "stop_sequence": Value::Null
+            },
+            "usage": { "output_tokens": self.output_tokens }
+        });
+        out.push(Self::encode_sse("message_delta", &msg_delta)?);
+
+        let msg_stop = serde_json::json!({ "type": "message_stop" });
+        out.push(Self::encode_sse("message_stop", &msg_stop)?);
+        Ok(out)
+    }
+
+    fn drain_complete_frames(&mut self) -> Result<Vec<Bytes>, GatewayError> {
+        let mut out = Vec::new();
+        while let Some(pos) = self.buffer.find("\n\n") {
+            let frame = self.buffer[..pos].to_string();
+            self.buffer.drain(..pos + 2);
+            out.extend(self.process_frame(&frame)?);
+        }
+        Ok(out)
+    }
+}
+
+/// Translates an OpenAI `ChatCompletionChunk` SSE stream into native Anthropic `/v1/messages` SSE events.
+pub fn translate_openai_sse_to_anthropic<S>(
+    upstream: S,
+    fallback_model: String,
+) -> impl Stream<Item = Result<Bytes, GatewayError>> + Send + 'static
+where
+    S: Stream<Item = Result<Bytes, GatewayError>> + Unpin + Send + 'static,
+{
+    let initial = OpenAiToAnthropicSseState {
+        upstream,
+        buffer: String::new(),
+        model: fallback_model,
+        started_message: false,
+        open_text_block: None,
+        tool_blocks: HashMap::new(),
+        next_block_index: 0,
+        stop_reason: None,
+        output_tokens: 0,
+        sent_stop: false,
+        finished: false,
+    };
+
+    stream::unfold(initial, |mut state| async move {
+        loop {
+            if state.finished {
+                return None;
+            }
+            match state.upstream.next().await {
+                Some(Ok(chunk)) => {
+                    let text = String::from_utf8_lossy(&chunk).replace("\r\n", "\n");
+                    state.buffer.push_str(&text);
+                    match state.drain_complete_frames() {
+                        Ok(frames) if frames.is_empty() => continue,
+                        Ok(frames) => {
+                            let combined: Vec<u8> =
+                                frames.into_iter().flat_map(|b| b.to_vec()).collect();
+                            return Some((Ok(Bytes::from(combined)), state));
+                        }
+                        Err(err) => {
+                            state.finished = true;
+                            return Some((Err(err), state));
+                        }
+                    }
+                }
+                Some(Err(err)) => {
+                    state.finished = true;
+                    return Some((Err(err), state));
+                }
+                None => {
+                    state.finished = true;
+                    let mut trailing = Vec::new();
+                    if !state.buffer.trim().is_empty() {
+                        let rem = std::mem::take(&mut state.buffer);
+                        match state.process_frame(&rem) {
+                            Ok(frames) => trailing.extend(frames),
+                            Err(err) => return Some((Err(err), state)),
+                        }
+                    }
+                    match state.finalize_stream() {
+                        Ok(frames) => trailing.extend(frames),
+                        Err(err) => return Some((Err(err), state)),
+                    }
+                    if trailing.is_empty() {
+                        return None;
+                    }
+                    let combined: Vec<u8> =
+                        trailing.into_iter().flat_map(|b| b.to_vec()).collect();
+                    return Some((Ok(Bytes::from(combined)), state));
+                }
+            }
+        }
+    })
 }
 
 #[cfg(test)]
