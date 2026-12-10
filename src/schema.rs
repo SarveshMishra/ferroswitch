@@ -384,6 +384,422 @@ pub struct EmbeddingResponse {
     pub usage: EmbeddingUsage,
 }
 
+/// Request payload for OpenAI-compatible `POST /v1/responses`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CreateResponseRequest {
+    pub model: String,
+    pub input: ResponseInput,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_output_tokens: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temperature: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub top_p: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stream: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tools: Option<Vec<ResponseTool>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_choice: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub previous_response_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub store: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<HashMap<String, String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user: Option<String>,
+    #[serde(flatten)]
+    pub extra: HashMap<String, Value>,
+}
+
+/// Input accepted by `POST /v1/responses`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum ResponseInput {
+    Text(String),
+    Items(Vec<ResponseInputItem>),
+}
+
+/// A single input item in [`ResponseInput::Items`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum ResponseInputItem {
+    FunctionCallOutput {
+        r#type: String,
+        call_id: String,
+        output: String,
+    },
+    FunctionCall {
+        r#type: String,
+        call_id: String,
+        name: String,
+        arguments: String,
+    },
+    Message {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        r#type: Option<String>,
+        role: Role,
+        content: ResponseInputContent,
+    },
+}
+
+/// Message content in a Responses API input item.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum ResponseInputContent {
+    Text(String),
+    Parts(Vec<ResponseInputPart>),
+}
+
+/// Multimodal content part in a Responses API input message.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ResponseInputPart {
+    InputText {
+        text: String,
+    },
+    OutputText {
+        text: String,
+    },
+    Text {
+        text: String,
+    },
+    InputImage {
+        image_url: Value,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        detail: Option<String>,
+    },
+}
+
+/// Tool definition accepted by `POST /v1/responses`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ResponseTool {
+    pub r#type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parameters: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub strict: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub function: Option<FunctionDefinition>,
+    #[serde(flatten)]
+    pub extra: HashMap<String, Value>,
+}
+
+/// Non-streaming response payload returned by `POST /v1/responses`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ResponseObject {
+    pub id: String,
+    pub object: String,
+    pub created_at: u64,
+    pub status: String,
+    pub model: String,
+    pub output: Vec<ResponseOutputItem>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usage: Option<ResponseUsage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<Value>,
+    #[serde(flatten)]
+    pub extra: HashMap<String, Value>,
+}
+
+/// Output item emitted in [`ResponseObject`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ResponseOutputItem {
+    Message {
+        id: String,
+        status: String,
+        role: Role,
+        content: Vec<ResponseOutputContent>,
+    },
+    FunctionCall {
+        id: String,
+        call_id: String,
+        name: String,
+        arguments: String,
+        status: String,
+    },
+}
+
+/// Content part within [`ResponseOutputItem::Message`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ResponseOutputContent {
+    OutputText {
+        text: String,
+        #[serde(default)]
+        annotations: Vec<Value>,
+    },
+}
+
+/// Token usage statistics returned by `POST /v1/responses`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct ResponseUsage {
+    pub input_tokens: u32,
+    pub output_tokens: u32,
+    pub total_tokens: u32,
+}
+
+impl CreateResponseRequest {
+    /// Converts a Responses API request into an equivalent chat completion request
+    /// for providers that do not natively implement `/v1/responses`.
+    pub fn to_chat_completion_request(&self) -> ChatCompletionRequest {
+        let mut messages = Vec::new();
+        if let Some(instructions) = &self.instructions {
+            messages.push(ChatMessage {
+                role: Role::System,
+                content: Some(MessageContent::Text(instructions.clone())),
+                name: None,
+                tool_calls: None,
+                tool_call_id: None,
+                reasoning_content: None,
+            });
+        }
+
+        match &self.input {
+            ResponseInput::Text(text) => {
+                messages.push(ChatMessage {
+                    role: Role::User,
+                    content: Some(MessageContent::Text(text.clone())),
+                    name: None,
+                    tool_calls: None,
+                    tool_call_id: None,
+                    reasoning_content: None,
+                });
+            }
+            ResponseInput::Items(items) => {
+                for item in items {
+                    match item {
+                        ResponseInputItem::Message { role, content, .. } => {
+                            messages.push(ChatMessage {
+                                role: *role,
+                                content: Some(content.to_message_content()),
+                                name: None,
+                                tool_calls: None,
+                                tool_call_id: None,
+                                reasoning_content: None,
+                            });
+                        }
+                        ResponseInputItem::FunctionCall {
+                            call_id,
+                            name,
+                            arguments,
+                            ..
+                        } => {
+                            messages.push(ChatMessage {
+                                role: Role::Assistant,
+                                content: None,
+                                name: None,
+                                tool_calls: Some(vec![ToolCall {
+                                    id: call_id.clone(),
+                                    r#type: "function".to_string(),
+                                    function: FunctionCall {
+                                        name: name.clone(),
+                                        arguments: arguments.clone(),
+                                    },
+                                }]),
+                                tool_call_id: None,
+                                reasoning_content: None,
+                            });
+                        }
+                        ResponseInputItem::FunctionCallOutput {
+                            call_id, output, ..
+                        } => {
+                            messages.push(ChatMessage {
+                                role: Role::Tool,
+                                content: Some(MessageContent::Text(output.clone())),
+                                name: None,
+                                tool_calls: None,
+                                tool_call_id: Some(call_id.clone()),
+                                reasoning_content: None,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        let tools = self.tools.as_ref().map(|items| {
+            items
+                .iter()
+                .filter_map(|tool| {
+                    if let Some(func) = &tool.function {
+                        Some(Tool {
+                            r#type: tool.r#type.clone(),
+                            function: func.clone(),
+                        })
+                    } else {
+                        tool.name.as_ref().map(|name| Tool {
+                            r#type: tool.r#type.clone(),
+                            function: FunctionDefinition {
+                                name: name.clone(),
+                                description: tool.description.clone(),
+                                parameters: tool.parameters.clone(),
+                                strict: tool.strict,
+                            },
+                        })
+                    }
+                })
+                .collect()
+        });
+
+        let tool_choice = self.tool_choice.as_ref().and_then(|choice| {
+            if let Some(mode) = choice.as_str() {
+                Some(ToolChoice::Mode(mode.to_string()))
+            } else if let Some(name) = choice.get("name").and_then(Value::as_str) {
+                Some(ToolChoice::Specific {
+                    r#type: "function".to_string(),
+                    function: ToolChoiceFunction {
+                        name: name.to_string(),
+                    },
+                })
+            } else {
+                serde_json::from_value::<ToolChoice>(choice.clone()).ok()
+            }
+        });
+
+        ChatCompletionRequest {
+            model: self.model.clone(),
+            messages,
+            temperature: self.temperature,
+            top_p: self.top_p,
+            n: None,
+            stream: self.stream,
+            stream_options: None,
+            stop: None,
+            max_tokens: None,
+            max_completion_tokens: self.max_output_tokens,
+            presence_penalty: None,
+            frequency_penalty: None,
+            logit_bias: None,
+            user: self.user.clone(),
+            seed: None,
+            tools,
+            tool_choice,
+            parallel_tool_calls: None,
+            response_format: None,
+            metadata: None,
+            extra: HashMap::new(),
+        }
+    }
+}
+
+impl ResponseInputContent {
+    fn to_message_content(&self) -> MessageContent {
+        match self {
+            Self::Text(text) => MessageContent::Text(text.clone()),
+            Self::Parts(parts) => {
+                let converted = parts
+                    .iter()
+                    .filter_map(|part| match part {
+                        ResponseInputPart::InputText { text }
+                        | ResponseInputPart::OutputText { text }
+                        | ResponseInputPart::Text { text } => {
+                            Some(ContentPart::Text { text: text.clone() })
+                        }
+                        ResponseInputPart::InputImage { image_url, detail } => {
+                            let url = image_url
+                                .as_str()
+                                .map(ToOwned::to_owned)
+                                .or_else(|| {
+                                    image_url
+                                        .get("url")
+                                        .and_then(Value::as_str)
+                                        .map(ToOwned::to_owned)
+                                })?;
+                            Some(ContentPart::ImageUrl {
+                                image_url: ImageUrl {
+                                    url,
+                                    detail: detail.clone(),
+                                },
+                            })
+                        }
+                    })
+                    .collect();
+                MessageContent::Parts(converted)
+            }
+        }
+    }
+}
+
+impl ResponseObject {
+    /// Translates a chat completion response into a Responses API object.
+    pub fn from_chat_completion(resp: ChatCompletionResponse) -> Self {
+        let base_id = resp.id.trim_start_matches("chatcmpl-");
+        let resp_id = format!("resp_{base_id}");
+        let mut status = "completed".to_string();
+        let mut output = Vec::new();
+
+        if let Some(choice) = resp.choices.into_iter().next() {
+            if choice.finish_reason.as_deref() == Some("length") {
+                status = "incomplete".to_string();
+            }
+
+            if let Some(content) = choice.message.content {
+                let text = match content {
+                    MessageContent::Text(s) => s,
+                    MessageContent::Parts(parts) => parts
+                        .into_iter()
+                        .filter_map(|part| match part {
+                            ContentPart::Text { text } => Some(text),
+                            ContentPart::ImageUrl { .. } => None,
+                        })
+                        .collect::<Vec<_>>()
+                        .join(""),
+                };
+                if !text.is_empty() {
+                    output.push(ResponseOutputItem::Message {
+                        id: format!("msg_{base_id}"),
+                        status: "completed".to_string(),
+                        role: Role::Assistant,
+                        content: vec![ResponseOutputContent::OutputText {
+                            text,
+                            annotations: Vec::new(),
+                        }],
+                    });
+                }
+            }
+
+            if let Some(tool_calls) = choice.message.tool_calls {
+                for (idx, tc) in tool_calls.into_iter().enumerate() {
+                    output.push(ResponseOutputItem::FunctionCall {
+                        id: format!("fc_{base_id}_{idx}"),
+                        call_id: tc.id,
+                        name: tc.function.name,
+                        arguments: tc.function.arguments,
+                        status: "completed".to_string(),
+                    });
+                }
+            }
+        }
+
+        let usage = resp.usage.map(|u| ResponseUsage {
+            input_tokens: u.prompt_tokens,
+            output_tokens: u.completion_tokens,
+            total_tokens: u.total_tokens,
+        });
+
+        Self {
+            id: resp_id,
+            object: "response".to_string(),
+            created_at: resp.created,
+            status,
+            model: resp.model,
+            output,
+            usage,
+            error: None,
+            extra: HashMap::new(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -583,5 +999,78 @@ mod tests {
             .expect("error object")
             .remove("param");
         assert_eq!(reserialized, expected);
+    }
+
+    #[test]
+    fn responses_request_and_chat_conversion() {
+        let raw = json!({
+            "model": "gpt-4o-mini",
+            "instructions": "Be terse.",
+            "input": [
+                { "role": "user", "content": "Check weather" },
+                { "type": "function_call", "call_id": "call_1", "name": "weather", "arguments": "{\"city\":\"NYC\"}" },
+                { "type": "function_call_output", "call_id": "call_1", "output": "{\"temp\":72}" }
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "name": "weather",
+                    "description": "Get weather",
+                    "parameters": { "type": "object" }
+                }
+            ],
+            "max_output_tokens": 128
+        });
+
+        let req: CreateResponseRequest =
+            serde_json::from_value(raw).expect("deserialize responses request");
+        let chat = req.to_chat_completion_request();
+        assert_eq!(chat.messages.len(), 4);
+        assert_eq!(chat.messages[0].role, Role::System);
+        assert_eq!(chat.messages[1].role, Role::User);
+        assert_eq!(chat.messages[2].role, Role::Assistant);
+        assert_eq!(chat.messages[3].role, Role::Tool);
+        assert_eq!(chat.messages[3].tool_call_id.as_deref(), Some("call_1"));
+        assert_eq!(chat.max_completion_tokens, Some(128));
+        assert_eq!(chat.tools.as_ref().map(Vec::len), Some(1));
+    }
+
+    #[test]
+    fn response_object_from_chat_completion() {
+        let chat_resp = ChatCompletionResponse {
+            id: "chatcmpl-abc123".to_string(),
+            object: "chat.completion".to_string(),
+            created: 1730000100,
+            model: "claude-3-5-sonnet-20241022".to_string(),
+            choices: vec![ChatChoice {
+                index: 0,
+                message: ChatMessage {
+                    role: Role::Assistant,
+                    content: Some(MessageContent::Text("72F and sunny".to_string())),
+                    name: None,
+                    tool_calls: None,
+                    tool_call_id: None,
+                    reasoning_content: None,
+                },
+                finish_reason: Some("stop".to_string()),
+                logprobs: None,
+            }],
+            usage: Some(Usage {
+                prompt_tokens: 10,
+                completion_tokens: 5,
+                total_tokens: 15,
+                prompt_tokens_details: None,
+                completion_tokens_details: None,
+            }),
+            system_fingerprint: None,
+            service_tier: None,
+        };
+
+        let resp = ResponseObject::from_chat_completion(chat_resp);
+        assert_eq!(resp.id, "resp_abc123");
+        assert_eq!(resp.object, "response");
+        assert_eq!(resp.status, "completed");
+        assert_eq!(resp.usage.as_ref().map(|u| u.total_tokens), Some(15));
+        assert_eq!(resp.output.len(), 1);
     }
 }

@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::net::SocketAddr;
 use std::pin::Pin;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::{
     body::Body,
@@ -12,8 +12,9 @@ use axum::{
     Json, Router,
 };
 use bytes::Bytes;
-use futures_util::Stream;
+use futures_util::{Stream, StreamExt};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
@@ -37,8 +38,9 @@ use crate::{
         ProviderCandidate,
     },
     schema::{
-        ChatCompletionRequest, ChatCompletionResponse, EmbeddingRequest, EmbeddingResponse,
-        ModelListResponse, ModelObject,
+        ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse, CreateResponseRequest,
+        EmbeddingRequest, EmbeddingResponse, ModelListResponse, ModelObject, ResponseObject,
+        ResponseUsage,
     },
     store::{CreateVirtualKeyRequest, UpdateVirtualKeyRequest, VirtualKey, VirtualKeyStore},
     telemetry::MetricsRegistry,
@@ -100,6 +102,7 @@ pub fn build_router_with_state(state: AppState) -> Router {
         .route("/v1/models", get(list_models_handler))
         .route("/v1/models/:model", get(get_model_handler))
         .route("/v1/chat/completions", post(chat_completions_handler))
+        .route("/v1/responses", post(responses_handler))
         .route("/v1/embeddings", post(embeddings_handler))
         .route("/v1/messages", post(anthropic_messages_handler))
         .route("/mcp", post(mcp_json_rpc_handler))
@@ -713,6 +716,343 @@ async fn dispatch_embedding_request(
             candidate.provider_name
         ))),
     }
+}
+
+enum ResponseOutcome {
+    Json(Box<ResponseObject>),
+    Stream(Pin<Box<dyn Stream<Item = Result<Bytes, GatewayError>> + Send>>),
+}
+
+async fn responses_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<CreateResponseRequest>,
+) -> Result<Response, GatewayError> {
+    let requested_model = request.model.clone();
+    let state_ref = &state;
+    let outcome = execute_with_failover(
+        state_ref,
+        &headers,
+        &requested_model,
+        |candidate, api_key| {
+            let req = request.clone();
+            let candidate = candidate.clone();
+            let api_key = api_key.to_string();
+            async move { dispatch_responses_request(state_ref, &candidate, &api_key, &req).await }
+        },
+        |outcome| match outcome {
+            ResponseOutcome::Json(resp) => resp
+                .usage
+                .as_ref()
+                .map(|u| (u64::from(u.input_tokens), u64::from(u.output_tokens))),
+            ResponseOutcome::Stream(_) => None,
+        },
+    )
+    .await?;
+
+    match outcome {
+        ResponseOutcome::Json(resp) => Ok((StatusCode::OK, Json(resp)).into_response()),
+        ResponseOutcome::Stream(stream) => Ok(sse_response(stream)),
+    }
+}
+
+async fn dispatch_responses_request(
+    state: &AppState,
+    candidate: &ProviderCandidate,
+    api_key: &str,
+    request: &CreateResponseRequest,
+) -> Result<ResponseOutcome, GatewayError> {
+    let is_stream = request.stream == Some(true);
+    match candidate.provider_kind {
+        ProviderKind::OpenAi | ProviderKind::Custom => {
+            let mut provider_req = request.clone();
+            provider_req.model = candidate.model.clone();
+            if is_stream {
+                let stream = state
+                    .openai
+                    .responses_stream(Some(&candidate.base_url), api_key, &provider_req)
+                    .await?;
+                Ok(ResponseOutcome::Stream(Box::pin(stream)))
+            } else {
+                let resp = state
+                    .openai
+                    .responses(Some(&candidate.base_url), api_key, &provider_req)
+                    .await?;
+                Ok(ResponseOutcome::Json(Box::new(resp)))
+            }
+        }
+        ProviderKind::Anthropic | ProviderKind::Gemini => {
+            let mut chat_req = request.to_chat_completion_request();
+            chat_req.model = candidate.model.clone();
+            match dispatch_provider_request(state, candidate, api_key, &chat_req).await? {
+                ProviderOutcome::Json(chat_resp) => Ok(ResponseOutcome::Json(Box::new(
+                    ResponseObject::from_chat_completion(chat_resp),
+                ))),
+                ProviderOutcome::Stream(chat_stream) => Ok(ResponseOutcome::Stream(Box::pin(
+                    translate_chat_sse_to_responses(chat_stream, candidate.model.clone()),
+                ))),
+            }
+        }
+    }
+}
+
+fn format_sse_event(event_type: &str, payload: serde_json::Value) -> Bytes {
+    Bytes::from(format!("event: {event_type}\ndata: {payload}\n\n"))
+}
+
+struct ResponsesSseState<S> {
+    stream: S,
+    buffer: String,
+    pending: VecDeque<Bytes>,
+    resp_id: String,
+    msg_id: String,
+    model: String,
+    created_at: u64,
+    started: bool,
+    text_started: bool,
+    accumulated_text: String,
+    usage: Option<ResponseUsage>,
+    finished: bool,
+}
+
+impl<S> ResponsesSseState<S> {
+    fn emit_start_events(&mut self) {
+        if self.started {
+            return;
+        }
+        self.started = true;
+        let base_resp = json!({
+            "id": self.resp_id,
+            "object": "response",
+            "created_at": self.created_at,
+            "status": "in_progress",
+            "model": self.model,
+            "output": []
+        });
+        self.pending.push_back(format_sse_event(
+            "response.created",
+            json!({ "type": "response.created", "response": base_resp }),
+        ));
+        self.pending.push_back(format_sse_event(
+            "response.in_progress",
+            json!({ "type": "response.in_progress", "response": base_resp }),
+        ));
+    }
+
+    fn emit_completion_events(&mut self) {
+        if self.finished {
+            return;
+        }
+        self.finished = true;
+        self.emit_start_events();
+        let mut output = Vec::new();
+        if self.text_started {
+            self.pending.push_back(format_sse_event(
+                "response.output_text.done",
+                json!({
+                    "type": "response.output_text.done",
+                    "item_id": self.msg_id,
+                    "output_index": 0,
+                    "content_index": 0,
+                    "text": self.accumulated_text
+                }),
+            ));
+            let part = json!({
+                "type": "output_text",
+                "text": self.accumulated_text,
+                "annotations": []
+            });
+            self.pending.push_back(format_sse_event(
+                "response.content_part.done",
+                json!({
+                    "type": "response.content_part.done",
+                    "item_id": self.msg_id,
+                    "output_index": 0,
+                    "content_index": 0,
+                    "part": part
+                }),
+            ));
+            let item = json!({
+                "id": self.msg_id,
+                "type": "message",
+                "status": "completed",
+                "role": "assistant",
+                "content": [part]
+            });
+            self.pending.push_back(format_sse_event(
+                "response.output_item.done",
+                json!({
+                    "type": "response.output_item.done",
+                    "output_index": 0,
+                    "item": item
+                }),
+            ));
+            output.push(item);
+        }
+        let mut response = json!({
+            "id": self.resp_id,
+            "object": "response",
+            "created_at": self.created_at,
+            "status": "completed",
+            "model": self.model,
+            "output": output
+        });
+        if let Some(usage) = &self.usage {
+            response["usage"] = serde_json::to_value(usage).unwrap_or(serde_json::Value::Null);
+        }
+        self.pending.push_back(format_sse_event(
+            "response.completed",
+            json!({ "type": "response.completed", "response": response }),
+        ));
+    }
+
+    fn process_line(&mut self, line: &str) {
+        let trimmed = line.trim();
+        let Some(data) = trimmed.strip_prefix("data:") else {
+            return;
+        };
+        let payload = data.trim();
+        if payload == "[DONE]" {
+            self.emit_completion_events();
+            return;
+        }
+        let Ok(chunk) = serde_json::from_str::<ChatCompletionChunk>(payload) else {
+            return;
+        };
+        if !self.started {
+            if !chunk.id.is_empty() {
+                let base_id = chunk.id.trim_start_matches("chatcmpl-");
+                self.resp_id = format!("resp_{base_id}");
+                self.msg_id = format!("msg_{base_id}");
+            }
+            if chunk.created > 0 {
+                self.created_at = chunk.created;
+            }
+            if !chunk.model.is_empty() {
+                self.model = chunk.model.clone();
+            }
+            self.emit_start_events();
+        }
+        if let Some(u) = chunk.usage {
+            self.usage = Some(ResponseUsage {
+                input_tokens: u.prompt_tokens,
+                output_tokens: u.completion_tokens,
+                total_tokens: u.total_tokens,
+            });
+        }
+        for choice in chunk.choices {
+            if let Some(content) = choice.delta.content {
+                if content.is_empty() {
+                    continue;
+                }
+                if !self.text_started {
+                    self.text_started = true;
+                    self.pending.push_back(format_sse_event(
+                        "response.output_item.added",
+                        json!({
+                            "type": "response.output_item.added",
+                            "output_index": 0,
+                            "item": {
+                                "id": self.msg_id,
+                                "type": "message",
+                                "status": "in_progress",
+                                "role": "assistant",
+                                "content": []
+                            }
+                        }),
+                    ));
+                    self.pending.push_back(format_sse_event(
+                        "response.content_part.added",
+                        json!({
+                            "type": "response.content_part.added",
+                            "item_id": self.msg_id,
+                            "output_index": 0,
+                            "content_index": 0,
+                            "part": {
+                                "type": "output_text",
+                                "text": "",
+                                "annotations": []
+                            }
+                        }),
+                    ));
+                }
+                self.accumulated_text.push_str(&content);
+                self.pending.push_back(format_sse_event(
+                    "response.output_text.delta",
+                    json!({
+                        "type": "response.output_text.delta",
+                        "item_id": self.msg_id,
+                        "output_index": 0,
+                        "content_index": 0,
+                        "delta": content
+                    }),
+                ));
+            }
+        }
+    }
+}
+
+fn translate_chat_sse_to_responses<S>(
+    stream: S,
+    model: String,
+) -> impl Stream<Item = Result<Bytes, GatewayError>> + Send + 'static
+where
+    S: Stream<Item = Result<Bytes, GatewayError>> + Unpin + Send + 'static,
+{
+    let created_at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let state = ResponsesSseState {
+        stream,
+        buffer: String::new(),
+        pending: VecDeque::new(),
+        resp_id: format!("resp_{created_at}"),
+        msg_id: format!("msg_{created_at}"),
+        model,
+        created_at,
+        started: false,
+        text_started: false,
+        accumulated_text: String::new(),
+        usage: None,
+        finished: false,
+    };
+
+    futures_util::stream::unfold(state, |mut st| async move {
+        loop {
+            if let Some(next_bytes) = st.pending.pop_front() {
+                return Some((Ok(next_bytes), st));
+            }
+            if st.finished {
+                return None;
+            }
+            match st.stream.next().await {
+                Some(Ok(chunk)) => {
+                    st.buffer.push_str(&String::from_utf8_lossy(&chunk));
+                    while let Some(pos) = st.buffer.find('\n') {
+                        let line = st.buffer[..pos].to_string();
+                        st.buffer.drain(..=pos);
+                        st.process_line(&line);
+                    }
+                }
+                Some(Err(err)) => {
+                    st.finished = true;
+                    return Some((Err(err), st));
+                }
+                None => {
+                    if !st.buffer.is_empty() {
+                        let remaining = std::mem::take(&mut st.buffer);
+                        st.process_line(&remaining);
+                    }
+                    st.emit_completion_events();
+                    if let Some(next_bytes) = st.pending.pop_front() {
+                        return Some((Ok(next_bytes), st));
+                    }
+                    return None;
+                }
+            }
+        }
+    })
 }
 
 fn sse_response<S>(stream: S) -> Response
