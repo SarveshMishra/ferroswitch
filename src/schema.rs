@@ -319,6 +319,71 @@ pub struct OpenAiErrorBody {
     pub code: Option<String>,
 }
 
+/// OpenAI-compatible model metadata returned by `GET /v1/models`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ModelObject {
+    pub id: String,
+    pub object: String,
+    pub created: u64,
+    pub owned_by: String,
+}
+
+/// OpenAI-compatible list response returned by `GET /v1/models`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ModelListResponse {
+    pub object: String,
+    pub data: Vec<ModelObject>,
+}
+
+/// Input accepted by OpenAI-compatible `POST /v1/embeddings`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum EmbeddingInput {
+    String(String),
+    Array(Vec<String>),
+    Tokens(Vec<u64>),
+    TokenArrays(Vec<Vec<u64>>),
+}
+
+/// OpenAI-compatible `POST /v1/embeddings` request payload.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EmbeddingRequest {
+    pub model: String,
+    pub input: EmbeddingInput,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub encoding_format: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dimensions: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user: Option<String>,
+    #[serde(flatten)]
+    pub extra: HashMap<String, Value>,
+}
+
+/// Single embedding vector entry within [`EmbeddingResponse`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EmbeddingData {
+    pub object: String,
+    pub index: u32,
+    pub embedding: Value,
+}
+
+/// Token usage statistics returned by `POST /v1/embeddings`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct EmbeddingUsage {
+    pub prompt_tokens: u64,
+    pub total_tokens: u64,
+}
+
+/// OpenAI-compatible `POST /v1/embeddings` response payload.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EmbeddingResponse {
+    pub object: String,
+    pub data: Vec<EmbeddingData>,
+    pub model: String,
+    pub usage: EmbeddingUsage,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
