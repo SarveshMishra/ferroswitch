@@ -69,3 +69,14 @@ curl -N http://localhost:8080/v1/chat/completions \
 ```
 
 To route to Anthropic instead, use `"model": "anthropic/claude-3-5-sonnet-20241022"` with the exact same request schema.
+
+## 4. Hot-Reload Configuration
+
+When running with `FERROSWITCH_CONFIG` pointing to a TOML file, you can reload providers, weighted keys, routing settings, and MCP servers at runtime without restarting the server via `POST /admin/reload` (protected by `auth.admin_token` if configured):
+
+```bash
+curl -X POST http://localhost:8080/admin/reload \
+  -H "Authorization: Bearer $FERROSWITCH_ADMIN_TOKEN"
+```
+
+If the updated TOML file fails parsing or validation, `ferroswitch` rejects the reload and keeps the active `ArcSwap` configuration intact.
