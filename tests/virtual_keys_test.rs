@@ -100,6 +100,7 @@ async fn setup_router(
         config,
         openai: OpenAiProvider::with_client(no_proxy_client()),
         anthropic: AnthropicProvider::new(),
+        gemini: ferroswitch::providers::gemini::GeminiProvider::new(),
         key_pool: KeyPool::new(),
         store: store.clone(),
         rate_limiter: RateLimiter::new(),

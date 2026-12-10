@@ -1,6 +1,7 @@
 //! Upstream AI provider adapters and target resolution.
 
 pub mod anthropic;
+pub mod gemini;
 pub mod openai;
 pub mod routing;
 
@@ -8,7 +9,8 @@ use crate::{
     config::{GatewayConfig, ProviderConfig, ProviderKind},
     error::GatewayError,
     providers::{
-        anthropic::DEFAULT_ANTHROPIC_BASE_URL, openai::DEFAULT_OPENAI_BASE_URL,
+        anthropic::DEFAULT_ANTHROPIC_BASE_URL, gemini::DEFAULT_GEMINI_BASE_URL,
+        openai::DEFAULT_OPENAI_BASE_URL,
     },
 };
 
@@ -82,12 +84,15 @@ pub fn resolve_targets(
             }
         } else {
             let prefer_anthropic = trimmed.starts_with("claude-");
+            let prefer_gemini = trimmed.starts_with("gemini-");
             for (name, p) in &config.providers {
                 if !p.enabled || !p.models.is_empty() {
                     continue;
                 }
                 let matches = if prefer_anthropic {
                     p.kind == crate::config::ProviderKind::Anthropic
+                } else if prefer_gemini {
+                    p.kind == crate::config::ProviderKind::Gemini
                 } else {
                     matches!(
                         p.kind,
@@ -109,8 +114,9 @@ pub fn resolve_targets(
         let base_url = match provider.base_url.as_deref() {
             Some(url) if !url.trim().is_empty() => url.trim_end_matches('/').to_string(),
             _ => match provider.kind {
-                crate::config::ProviderKind::OpenAi => "https://api.openai.com/v1".to_string(),
-                crate::config::ProviderKind::Anthropic => "https://api.anthropic.com".to_string(),
+                crate::config::ProviderKind::OpenAi => DEFAULT_OPENAI_BASE_URL.to_string(),
+                crate::config::ProviderKind::Anthropic => DEFAULT_ANTHROPIC_BASE_URL.to_string(),
+                crate::config::ProviderKind::Gemini => DEFAULT_GEMINI_BASE_URL.to_string(),
                 crate::config::ProviderKind::Custom => {
                     return Err(crate::error::GatewayError::Config(format!(
                         "provider '{name}' with kind=custom requires base_url"
@@ -185,9 +191,11 @@ pub fn resolve_target(
     }
 
     // 2. Otherwise fall back to an enabled provider with an empty model allow-list,
-    //    preferring Anthropic for `claude-*` models and OpenAI otherwise.
+    //    preferring Anthropic for `claude-*`, Gemini for `gemini-*`, and OpenAI otherwise.
     let preferred_kind = if model.starts_with("claude-") {
         ProviderKind::Anthropic
+    } else if model.starts_with("gemini-") {
+        ProviderKind::Gemini
     } else {
         ProviderKind::OpenAi
     };
@@ -233,6 +241,7 @@ fn target_from_provider(
     let default_base_url = match provider.kind {
         ProviderKind::OpenAi | ProviderKind::Custom => DEFAULT_OPENAI_BASE_URL,
         ProviderKind::Anthropic => DEFAULT_ANTHROPIC_BASE_URL,
+        ProviderKind::Gemini => DEFAULT_GEMINI_BASE_URL,
     };
 
     let base_url = provider

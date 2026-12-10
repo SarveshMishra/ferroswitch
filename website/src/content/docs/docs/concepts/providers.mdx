@@ -42,14 +42,15 @@ weight = 100
 
 ## Gemini
 
-Google Gemini support follows the same provider block pattern in `ferroswitch.toml`:
+`ferroswitch` translates OpenAI chat completion payloads into Google Gemini `generateContent` and `streamGenerateContent?alt=sse` requests—mapping `system` messages to `systemInstruction`, tool declarations/calls, and converting both JSON responses and Gemini SSE events back into standard OpenAI format:
 
 ```toml
 [providers.gemini]
+kind = "gemini"
 base_url = "https://generativelanguage.googleapis.com/v1beta"
 
 [[providers.gemini.keys]]
 id = "gemini-main"
-api_key = "env:GEMINI_API_KEY"
+value = "env:GEMINI_API_KEY"
 weight = 100
 ```

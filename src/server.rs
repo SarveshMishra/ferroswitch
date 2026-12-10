@@ -21,6 +21,7 @@ use crate::{
     mcp::{ExecuteToolRequest, JsonRpcRequest, McpGateway},
     providers::{
         anthropic::AnthropicProvider,
+        gemini::GeminiProvider,
         openai::OpenAiProvider,
         resolve_targets,
         routing::{is_retryable_error, KeyPool},
@@ -37,6 +38,7 @@ pub struct AppState {
     pub config: ConfigStore,
     pub openai: OpenAiProvider,
     pub anthropic: AnthropicProvider,
+    pub gemini: GeminiProvider,
     pub key_pool: KeyPool,
     pub store: VirtualKeyStore,
     pub rate_limiter: RateLimiter,
@@ -56,6 +58,7 @@ impl AppState {
             config,
             openai: OpenAiProvider::new(),
             anthropic: AnthropicProvider::new(),
+            gemini: GeminiProvider::new(),
             key_pool: KeyPool::new(),
             store,
             rate_limiter: RateLimiter::new(),
@@ -448,6 +451,13 @@ async fn dispatch_provider_request(
                     .await?;
                 Ok((sse_response(stream), None))
             }
+            ProviderKind::Gemini => {
+                let stream = state
+                    .gemini
+                    .chat_completions_stream(&candidate.base_url, api_key, request)
+                    .await?;
+                Ok((sse_response(stream), None))
+            }
         };
     }
 
@@ -461,6 +471,12 @@ async fn dispatch_provider_request(
         ProviderKind::Anthropic => {
             state
                 .anthropic
+                .chat_completions(&candidate.base_url, api_key, request)
+                .await?
+        }
+        ProviderKind::Gemini => {
+            state
+                .gemini
                 .chat_completions(&candidate.base_url, api_key, request)
                 .await?
         }
